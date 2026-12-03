@@ -212,7 +212,9 @@ export function RegistrationForm({
                 >
                   <option value="">Elegí una opción</option>
                   {q.options.map((o) => (
-                    <option key={o}>{o}</option>
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
                   ))}
                 </select>
               ) : (

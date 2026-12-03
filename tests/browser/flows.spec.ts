@@ -86,6 +86,51 @@ test('public site, custom questions, duplicate prevention, admin review and CSV'
   await expect(dialog.getByText('Todavía no hay inscripciones.')).toBeVisible();
   expect(errors).toEqual([]);
 });
+for (const [scenario, option] of [
+  ['trailing whitespace', 'SI '],
+  ['repeated internal spaces', 'Sí,   participé'],
+]) {
+  test(`accepts a saved option with ${scenario}`, async ({ page }) => {
+    const label = '¿Participaste en alguna de las visitas anteriores?';
+    await page.evaluate(
+      ({ label, option }) => {
+        const demo = JSON.parse(localStorage.getItem('manos-demo-v1')!);
+        const activity = demo.events.find(
+          (event: { _id: string }) => event._id === 'demo-main',
+        );
+        activity.questions = [
+          {
+            id: 'visitas',
+            label,
+            type: 'select',
+            required: true,
+            options: [option, 'NO'],
+          },
+        ];
+        localStorage.setItem('manos-demo-v1', JSON.stringify(demo));
+      },
+      { label, option },
+    );
+    await page.goto('/activities/demo-main');
+    await page
+      .getByRole('button', { name: 'Inscribirme', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Nombre y apellido').fill('Voluntaria de prueba');
+    await dialog.getByLabel('Email *').fill('voluntaria@example.com');
+    await dialog.getByLabel(label).selectOption({ index: 1 });
+    await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
+    await dialog
+      .getByRole('button', { name: 'Confirmar mi inscripción' })
+      .click();
+    await expect(
+      dialog.getByText(`Revisá: ${label}`, { exact: true }),
+    ).not.toBeVisible();
+    await expect(
+      dialog.getByText('Tu inscripción fue recibida.'),
+    ).toBeVisible();
+  });
+}
 test('create custom form, visibility, manual closure and persistence', async ({
   page,
 }) => {
