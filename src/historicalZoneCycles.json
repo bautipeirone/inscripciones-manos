@@ -1,0 +1,22 @@
+[
+  { "startYear": 2011, "endYear": 2013, "zones": ["La Ribera"] },
+  { "startYear": 2013, "endYear": 2015, "zones": ["Carmen del Sauce"] },
+  { "startYear": 2014, "endYear": 2016, "zones": ["9 de Julio"] },
+  { "startYear": 2016, "endYear": 2018, "zones": ["La Costa"] },
+  { "startYear": 2017, "endYear": 2018, "zones": ["Unión"] },
+  {
+    "startYear": 2019,
+    "endYear": 2022,
+    "zones": ["Camino Muerto", "Espinillo", "Batallán", "Granaderos"]
+  },
+  {
+    "startYear": 2023,
+    "endYear": 2025,
+    "zones": ["San José", "La Usina", "2 de Abril"]
+  },
+  {
+    "startYear": 2026,
+    "endYear": 2028,
+    "zones": ["Tablada", "Tío Rolo", "Triángulo"]
+  }
+]
