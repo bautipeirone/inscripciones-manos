@@ -428,6 +428,22 @@ describe('public registration', () => {
     expect(publicEvents[0].registrationCount).toBe(1);
     expect(JSON.stringify(publicEvents)).not.toContain('persona@example.com');
   });
+  test('stores the selected option with its saved whitespace', async () => {
+    const option = ' Primera vez ';
+    const { t, admin, eventId } = await setup({
+      questions: [{ ...event.questions[0], options: [option, 'Ya participé'] }],
+    });
+    await t.mutation(api.registrations.submit, {
+      eventId,
+      ...details,
+      answers: { experience: option },
+    });
+    const { page } = await admin.query(api.registrations.list, {
+      eventId,
+      paginationOpts: { numItems: 100, cursor: null },
+    });
+    expect(page.map((row) => row.answers)).toEqual([{ experience: option }]);
+  });
   test('the same email can sign up for another event', async () => {
     const { t, admin, eventId } = await setup();
     const another = await admin.mutation(api.events.save, {
