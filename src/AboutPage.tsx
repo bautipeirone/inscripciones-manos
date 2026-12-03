@@ -24,11 +24,6 @@ export function AboutPage() {
       <div className="container about-intro">
         <h1>{about.title}</h1>
         {about.lead && <p className="about-lead">{about.lead}</p>}
-        <p className="about-lead">
-          <a className="text-link" href="#donaciones">
-            Ir a donaciones
-          </a>
-        </p>
       </div>
       {about.sections.length > 0 && (
         <div className="container about-sections">

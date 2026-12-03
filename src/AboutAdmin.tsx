@@ -22,7 +22,6 @@ import {
   type Donor,
   type DonorKind,
 } from './about';
-import { donors2026 } from './donors2026';
 import { errorMessage, Modal } from './ui';
 
 const thisYear = () =>
@@ -687,16 +686,8 @@ function DonorBatch({
 }) {
   const data = useData();
   const [kind, setKind] = useState<DonorKind>('person');
-  const [year, setYear] = useState(() => String(thisYear()));
-  const [names, setNames] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const load2026 = (donorKind: DonorKind) => {
-    setKind(donorKind);
-    setYear('2026');
-    setNames(donors2026[donorKind].join('\n'));
-    setError('');
-  };
   return (
     <Modal
       title="Agregar varios donantes"
@@ -709,13 +700,14 @@ function DonorBatch({
         onSubmit={async (e) => {
           e.preventDefault();
           if (busy) return;
+          const form = new FormData(e.currentTarget);
           setBusy(true);
           setError('');
           try {
             const result = await data.addDonors({
-              names: names.split('\n'),
+              names: String(form.get('names') ?? '').split('\n'),
               kind,
-              year: Number(year),
+              year: Number(form.get('year')),
             });
             onDone(donorBatchMessage(result));
           } catch (err) {
@@ -730,25 +722,6 @@ function DonorBatch({
           la lista solo les sumamos el año, sin duplicarlos.
         </p>
         <fieldset disabled={busy} className="inventory-fields">
-          <div>
-            <p className="muted">Listado de 2026 del sitio anterior</p>
-            <div className="inventory-heading-actions">
-              <button
-                className="button button-outline button-small"
-                type="button"
-                onClick={() => load2026('organization')}
-              >
-                Cargar empresas y organizaciones
-              </button>
-              <button
-                className="button button-outline button-small"
-                type="button"
-                onClick={() => load2026('person')}
-              >
-                Cargar personas
-              </button>
-            </div>
-          </div>
           <label>
             Año de la donación *
             <input
@@ -758,8 +731,7 @@ function DonorBatch({
               required
               min={MIN_DONOR_YEAR}
               max={MAX_DONOR_YEAR}
-              value={year}
-              onChange={(e) => setYear(e.target.value)}
+              defaultValue={thisYear()}
             />
           </label>
           <KindField value={kind} onChange={setKind} />
@@ -770,8 +742,6 @@ function DonorBatch({
               required
               rows={8}
               placeholder={'Un nombre por línea'}
-              value={names}
-              onChange={(e) => setNames(e.target.value)}
             />
             <small>Hasta {MAX_DONOR_NAMES} nombres por vez.</small>
           </label>
