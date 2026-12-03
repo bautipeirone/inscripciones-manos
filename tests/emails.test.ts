@@ -7,6 +7,7 @@ import { Webhook } from 'svix';
 import schema from '../convex/schema';
 import { api, components, internal } from '../convex/_generated/api';
 import { confirmationTemplate } from '../convex/emailTemplate';
+import { emptyRegistrationEmail } from '../src/registrationEmail';
 import type { EventInput } from '../src/domain';
 
 const modules = import.meta.glob('../convex/**/*.ts');
@@ -109,6 +110,8 @@ describe('inscription confirmation emails', () => {
     expect(email.text).toContain('Experiencia: Primera vez');
     expect(email.text).toContain(email.registrationId);
     expect(email.text).toContain('registrada y aceptada');
+    expect(email.html).not.toContain('Pago de la inscripción');
+    expect(email.html).not.toContain('Contactos del equipo');
     await t.finishAllScheduledFunctions(() => vi.runAllTimers());
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, options] = vi.mocked(fetch).mock.calls[0];
@@ -135,6 +138,121 @@ describe('inscription confirmation emails', () => {
         registrationId: email.registrationId,
       }),
     ).rejects.toThrow('riesgo de duplicar');
+  });
+
+  test('uses the edition and activity type at signup and preserves the queued payment details', async () => {
+    const { t, admin, eventId, submit, outbox } = await setup();
+    const visit = {
+      ...emptyRegistrationEmail,
+      edition: 2027,
+      kind: 'monthly' as const,
+      payment: { ...emptyRegistrationEmail.payment, alias: '  visitas.test  ' },
+      contacts: [
+        {
+          name: ' Ana <Barrio Norte> ',
+          whatsapp: '+54 9 341 555-0100',
+          email: '',
+        },
+      ],
+    };
+    const main = {
+      ...visit,
+      kind: 'main' as const,
+      payment: {
+        ...emptyRegistrationEmail.payment,
+        alias: 'encuentro.test',
+        schedule: 'Primera cuota: $5000\nVence el 28/12',
+      },
+      contacts: [
+        { name: 'Inscripciones', whatsapp: '', email: 'EQUIPO@example.com' },
+      ],
+    };
+    await admin.mutation(api.emails.saveSettings, { settings: visit });
+    await admin.mutation(api.emails.saveSettings, { settings: main });
+    await admin.mutation(api.emails.saveSettings, {
+      settings: {
+        ...visit,
+        edition: 2026,
+        payment: { ...visit.payment, alias: 'anterior.test' },
+      },
+    });
+
+    await submit();
+    const [first] = await outbox();
+    expect(first.text).toContain('Alias: visitas.test');
+    expect(first.text).not.toContain('Alias: anterior.test');
+    expect(first.text).not.toContain('Alias: encuentro.test');
+    expect(first.html).toContain('Visita diagnóstica · Edición 2027');
+    expect(first.html).toContain('Ana &lt;Barrio Norte&gt;');
+    expect(first.html).toContain('href="https://wa.me/5493415550100"');
+
+    await admin.mutation(api.emails.saveSettings, {
+      settings: {
+        ...visit,
+        payment: { ...visit.payment, alias: 'visitas.nuevo' },
+      },
+    });
+    await t.mutation(api.registrations.submit, {
+      eventId,
+      ...details,
+      email: 'otra@example.com',
+    });
+    const mainEventId = await admin.mutation(api.events.save, {
+      event: {
+        ...event,
+        kind: 'main',
+        title: 'Manos a la Obra de enero',
+        date: '2027-01-10',
+        startAt: Date.parse('2027-01-10T08:00:00-03:00'),
+        endAt: Date.parse('2027-01-14T17:00:00-03:00'),
+        requireApproval: true,
+      },
+    });
+    await t.mutation(api.registrations.submit, {
+      eventId: mainEventId,
+      ...details,
+    });
+    const [original, later, pending] = await outbox();
+    expect(original).toEqual(first);
+    expect(later.text).toContain('Alias: visitas.nuevo');
+    expect(pending.html).toContain('Manos a la Obra · Edición 2027');
+    expect(pending.text).toContain('Alias: encuentro.test');
+    expect(pending.html).toContain('Primera cuota: $5000<br>Vence el 28/12');
+    expect(pending.text).toContain(
+      'Esperá a que el equipo confirme tu participación antes de hacer el pago.',
+    );
+    expect(pending.html).toContain('href="mailto:equipo@example.com"');
+    expect(await admin.query(api.emails.listSettings, {})).toHaveLength(3);
+  });
+
+  test('settings are private and reject contacts without a valid channel', async () => {
+    const { t, admin } = await setup();
+    const settings = {
+      ...emptyRegistrationEmail,
+      edition: 2027,
+      kind: 'main' as const,
+    };
+    const userId = await t.run((ctx) =>
+      ctx.db.insert('users', { email: 'user@example.com' }),
+    );
+    const participant = t.withIdentity({ subject: `${userId}|session` });
+    for (const caller of [t, participant]) {
+      await expect(caller.query(api.emails.listSettings, {})).rejects.toThrow(
+        'Acceso no autorizado',
+      );
+      await expect(
+        caller.mutation(api.emails.saveSettings, { settings }),
+      ).rejects.toThrow('Acceso no autorizado');
+    }
+    await expect(
+      admin.mutation(api.emails.saveSettings, {
+        settings: {
+          ...settings,
+          contacts: [{ name: 'Equipo', whatsapp: '091', email: '' }],
+        },
+      }),
+    ).rejects.toThrow('Revisá el WhatsApp de Equipo');
+    expect(await admin.query(api.emails.listSettings, {})).toEqual([]);
   });
 
   test('signed-in inscriptions email the submitted address once and stay linked to the account', async () => {

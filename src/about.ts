@@ -25,28 +25,56 @@ export const donorKindLabels: Record<DonorKind, string> = {
   person: 'Persona',
 };
 
-// Shown until the team saves its own texts from the admin panel.
+// Adapted from the previous site. See docs/archivo-morosario.md for sources.
 export const defaultAbout: AboutContent = {
   title: 'Universitarios que ponen manos a la obra junto a los vecinos',
-  lead: 'El Proyecto Manos a la Obra es una iniciativa de la Pastoral Universitaria de Rosario. Cada año, estudiantes y graduados visitamos barrios, conocemos a sus vecinos y trabajamos con ellos en lo que el barrio necesita.',
+  lead: 'Somos un proyecto solidario sin fines de lucro de la Pastoral Universitaria de Rosario. Estudiantes y jóvenes profesionales ponemos lo que aprendemos al servicio de los barrios y trabajamos con los vecinos en proyectos que preparamos juntos.',
   sections: [
     {
       title: 'Qué hacemos',
-      body: 'De agosto a diciembre hacemos visitas diagnósticas: jornadas de encuentro con los vecinos para construir vínculos y relevar las problemáticas y necesidades de cada barrio.\n\nEn enero llega el Manos a la Obra: varios días de trabajo compartido con la comunidad para llevar adelante lo que preparamos durante las visitas.',
+      body: 'Una vez al mes, de agosto a diciembre, hacemos visitas diagnósticas. Recorremos cada barrio, conversamos con los vecinos, conocemos a los demás voluntarios y preparamos los proyectos a partir de las necesidades que encontramos. A fines de enero, durante cinco días, llevamos adelante lo que planificamos junto con la comunidad.\n\nSegún el barrio y lo que cada voluntario pueda aportar, hacemos talleres, construcciones, reparaciones, juegos, charlas, asesoramiento o entregas de materiales. Los proyectos reúnen saberes de arquitectura, ingeniería, salud, educación, diseño, economía y derecho, entre otras áreas.',
+    },
+    {
+      title: 'Nuestra historia',
+      body: 'Manos a la Obra nació en 2006 en la Pastoral Universitaria de Mendoza. En 2009, Juan y Santiago, dos jóvenes de la Pastoral Universitaria de Rosario, viajaron a Mendoza para conocer el proyecto y pensar cómo llevarlo a Rosario. El equipo preparó la primera edición durante 2010 y la realizó a fines de enero de 2011 en La Ribera, Villa Gobernador Gálvez.\n\nDesde entonces, cientos de estudiantes y jóvenes pasaron por el proyecto. En 2018 hubo 300 inscriptos entre dos barrios y al año siguiente se abrieron cuatro zonas nuevas. El trabajo en esas zonas se extendió hasta 2022 por la pandemia.',
+    },
+    {
+      title: 'Barrios donde trabajamos',
+      body: '2011–2013 · La Ribera, Villa Gobernador Gálvez\n2013–2015 · Carmen del Sauce\n2014–2016 · 9 de Julio, Villa Constitución\n2016–2018 · La Costa, Fighiera\n2017–2018 · Unión, Villa Constitución\n2019–2022 · Camino Muerto y Espinillo, Granadero Baigorria. Batallán, Capitán Bermúdez. Granaderos, Fray Luis Beltrán.\n2023–2025 · San José, La Usina y 2 de Abril, Cañada de Gómez\nDesde la edición 2026 · Tablada, Tío Rolo y Triángulo, Rosario',
     },
     {
       title: 'Cómo nos organizamos',
-      body: 'Trabajamos en los mismos barrios durante varios años seguidos. Cada voluntario acompaña a un barrio a lo largo de todo ese ciclo, para que el vínculo con los vecinos crezca de una edición a la otra.',
+      body: 'Acompañamos a los barrios durante varios años para sostener el vínculo con los vecinos. Cada voluntario acompaña al mismo barrio durante ese ciclo. Dos personas coordinan cada zona y llevan los objetivos del proyecto al trabajo de todos los días con los vecinos y voluntarios.\n\nLa coordinación general acompaña a todos los barrios y áreas desde la preparación hasta la edición de enero. Los asesores orientan al equipo y lo vinculan con la Pastoral Universitaria. Buscamos poner los conocimientos de los estudiantes al servicio de la comunidad y abrir espacios de convivencia y diálogo entre la fe y la cultura.',
+    },
+    {
+      title: 'Áreas del equipo',
+      body: 'Difusión y Comunicación da a conocer el proyecto y comparte sus actividades. Infraestructura organiza el alojamiento de los voluntarios durante la edición de enero.\n\nInscripciones organiza la participación en las visitas y en el Manos a la Obra, con referentes por zona y apoyo para quienes vienen de otras diócesis. Formación y Espiritualidad prepara actividades de formación, reflexión y oración.\n\nRecursos busca fondos, alimentos, transporte y materiales. También administra los aportes y mantiene el vínculo con las empresas e instituciones que colaboran.',
+    },
+    {
+      title: 'Equipo de la edición 2027',
+      body: 'Asesores · Pbro. Pablo Fernando Lasarte y Leandro Cuevas\nCoordinación general · Mariana Munne y Alejo Petersen\nTablada · Sofía Munne y Nicolás Gamboa\nTío Rolo · Angela Spadaro y Matías Simon\nTriángulo · Katia Bohme y Juan Petersen\n\nDifusión · Rocío Begalli y Lucía Fagiani Sebben\nInfraestructura · Carola Castro\nInscripciones · Franco Di Vito\nFormación y Espiritualidad · Thomas García y Hermana Margarita\nRecursos · Pilar Balante',
     },
     {
       title: 'Cómo sumarte',
-      body: 'Las inscripciones a cada actividad se abren en esta plataforma. Mirá las próximas actividades en la página de inicio y anotate; no necesitás crear una cuenta.',
+      body: 'Podés participar si estás en el último año de la secundaria o ya la terminaste y tenés hasta 30 años. Hay lugar para todas las carreras. Si superás esa edad y querés colaborar, escribinos por Instagram en https://www.instagram.com/manosrosario/.\n\nEncontrá las próximas visitas y las inscripciones en el inicio de esta plataforma. Podés anotarte sin crear una cuenta.',
+    },
+    {
+      title: 'Pastoral Universitaria de Rosario',
+      body: 'La Pastoral Universitaria de Rosario (PUR) dirige el Manos a la Obra en la ciudad. Reúne a estudiantes, docentes, investigadores y personal de instituciones terciarias y universitarias, públicas y privadas, de la Arquidiócesis de Rosario. Su lema es «Navegar con Cristo mar adentro». Busca vivir el Evangelio en la educación superior y formar una comunidad de profesionales al servicio de la Iglesia y de los demás.\n\nSu sede es la Iglesia San Pantaleón, en Córdoba 3169, Rosario.',
+    },
+    {
+      title: 'Manos a la Obra en Argentina',
+      body: 'Además de Rosario y Mendoza, el proyecto se desarrolló en La Plata, la Ciudad de Buenos Aires, Córdoba, Río Cuarto y Paraná. La Secretaría Nacional de Manos a la Obra reúne a los proyectos del país. Podés encontrarla en https://www.instagram.com/mo.argentina/.',
+    },
+    {
+      title: 'Premios y reconocimientos',
+      body: 'En agosto de 2017 ganamos el concurso de fotografía Luz del Mundo de Aleteia. El premio se usó para comprar insumos para el proyecto.\n\nEn abril de 2018, después de que el equipo le escribiera al Vaticano, llegó una carta del papa Francisco dirigida al padre Pablo Fernando Lasarte. Video del equipo: https://www.youtube.com/watch?v=ajEtIqIkVoQ.\n\nEn 2023 ganamos el primer Premio Solidarity de la Fundación Chiara Luce Badano. El apoyo económico permitió comprar insumos y hacer mejoras. El video sobre el proyecto y el uso de la donación se presentó el 29 de octubre de 2023 en Sassello, Italia: https://www.youtube.com/watch?v=ZCEkk7aM5Nw.',
     },
   ],
   donationsIntro:
-    'El proyecto se sostiene con el aporte de personas, empresas e instituciones que donan materiales, herramientas o dinero. Gracias a cada una.',
+    'Las personas, empresas e instituciones que colaboran con Manos a la Obra hacen posible los proyectos de salud, educación e infraestructura. Sus aportes ayudan a cubrir materiales y gastos de logística. Gracias por sostener el trabajo en los barrios.',
   donationsHow:
-    'Si querés colaborar con materiales, herramientas o un aporte económico, escribinos desde https://www.morosario.com.ar y coordinamos.',
+    'Para colaborar con materiales, herramientas o un aporte económico, escribile al Equipo de Recursos a recursos@morosario.com.ar.',
 };
 
 const limited = (value: string, max: number, message: string) => {

@@ -54,11 +54,11 @@ export function SiteFooter() {
           </p>
           <div className="footer-links">
             <a
-              href="https://www.morosario.com.ar"
+              href="https://www.instagram.com/manosrosario/"
               target="_blank"
               rel="noopener noreferrer"
             >
-              morosario.com.ar
+              Manos a la Obra en Instagram
             </a>
             <button onClick={() => setPrivacy(true)}>
               Privacidad de tus datos

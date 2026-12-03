@@ -32,6 +32,12 @@ Desplegá el backend antes del frontend. Los campos nuevos de configuración y e
 
 El correo se programa al guardar una inscripción nueva a una actividad, con o sin cuenta y con o sin documentos. Incluye los datos de la actividad y de la inscripción. Si se requiere aprobación manual, confirma la recepción de la solicitud e indica que queda pendiente. Crear una cuenta no genera un correo de bienvenida ni de verificación.
 
+### Editar pagos y contactos
+
+En **Administración → Correos**, elegí la edición y el tipo de actividad. Las visitas de agosto a diciembre usan la edición del Manos a la Obra del enero siguiente. Cada tipo tiene su propia configuración de importes, cuotas, fechas, cuenta bancaria, envío de comprobantes y contactos por WhatsApp o email. Si los campos de pago están vacíos, el correo omite esa sección. Si la inscripción queda pendiente, el correo indica que hay que esperar la confirmación antes de pagar.
+
+La **Vista previa** muestra la plantilla con los cambios que estés editando. Podés elegir una actividad y probar el estado aceptado o pendiente. Al guardar, la configuración se aplica a las nuevas inscripciones del tipo y la edición seleccionados. Los correos ya encolados conservan los datos que tenían al registrarse.
+
 ### Configurar el envío
 
 Convex aloja la cola, los reintentos y el webhook mediante el [componente de Resend](https://github.com/get-convex/resend). Configurá estas variables en **Settings → Environment Variables** de cada deployment de Convex.
@@ -82,11 +88,12 @@ Podés incluir **Fecha** y **Etiqueta**, repitiendo el mismo valor para todos lo
 
 ## Nosotros y donaciones
 
-La página `/nosotros` muestra textos de ejemplo hasta que el equipo guarda los propios. En `/admin`, la pestaña **Nosotros** permite:
+La página `/nosotros` muestra los textos recuperados del [sitio anterior](archivo-morosario.md) hasta que el equipo guarda sus propios textos. En `/admin`, la pestaña **Nosotros** permite:
 
 - **Editar textos**: título, presentación, secciones (agregar, quitar y reordenar), el texto de Donaciones y el recuadro «Cómo donar». Es texto simple: una línea en blanco separa párrafos, y las direcciones web y los emails se convierten en enlaces. Si «Cómo donar» queda vacío, el recuadro no se muestra.
 - **Nuevo donante**: nombre, tipo (persona, o empresa u organización), años en los que donó y, opcionalmente, un detalle corto y un sitio web al que enlaza el nombre.
 - **Agregar varios**: pegar una lista de nombres de un mismo año, uno por línea. Quien ya está en la lista solo suma el año; no se duplica.
+- En **Agregar varios**, usá **Cargar empresas y organizaciones** o **Cargar personas** para completar el formulario con los agradecimientos de la edición 2026. Podés corregir los nombres antes de publicar cada lista con **Agregar donantes**.
 
 Cada donante aparece bajo todos los años en que donó, del más reciente al más antiguo. Los nombres son públicos: cargá solo los de quienes aceptaron figurar. No se guardan montos ni logos.
 

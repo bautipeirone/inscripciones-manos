@@ -9,10 +9,11 @@ export const questionValidator = v.object({
   required: v.boolean(),
   options: v.array(v.string()),
 });
+const eventKind = v.union(v.literal('monthly'), v.literal('main'));
 export const eventFields = {
   title: v.string(),
   description: v.string(),
-  kind: v.union(v.literal('monthly'), v.literal('main')),
+  kind: eventKind,
   date: v.string(),
   startAt: v.optional(v.number()),
   endAt: v.optional(v.number()),
@@ -24,6 +25,23 @@ export const eventFields = {
   requireApproval: v.optional(v.boolean()),
   capacity: v.number(),
   questions: v.array(questionValidator),
+};
+export const registrationEmailFields = {
+  edition: v.number(),
+  kind: eventKind,
+  payment: v.object({
+    schedule: v.string(),
+    holder: v.string(),
+    bank: v.string(),
+    alias: v.string(),
+    account: v.string(),
+    taxId: v.string(),
+    reference: v.string(),
+    instructions: v.string(),
+  }),
+  contacts: v.array(
+    v.object({ name: v.string(), whatsapp: v.string(), email: v.string() }),
+  ),
 };
 export const registrationFields = {
   eventId: v.id('events'),
@@ -92,6 +110,10 @@ export default defineSchema({
   ...authTables,
   admins: defineTable({ userId: v.id('users') }).index('by_user', ['userId']),
   inventories: defineTable(inventoryFields).index('by_date', ['date']),
+  registrationEmailSettings: defineTable(registrationEmailFields).index(
+    'by_edition_kind',
+    ['edition', 'kind'],
+  ),
   confirmationEmails: defineTable({
     registrationId: v.id('registrations'),
     to: v.string(),

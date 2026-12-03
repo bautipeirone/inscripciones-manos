@@ -21,10 +21,22 @@ test('the public Nosotros page shows the default texts and donors by year', asyn
   await expect(
     page.getByRole('heading', { name: 'Qué hacemos', exact: true }),
   ).toBeVisible();
-  const wall = page.getByRole('region', { name: 'Donaciones', exact: true });
   await expect(
-    wall.getByRole('link', { name: 'morosario.com.ar' }),
-  ).toHaveAttribute('href', 'https://www.morosario.com.ar');
+    page.getByRole('heading', { name: 'Nuestra historia', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Manos a la Obra nació en 2006 en la Pastoral/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Equipo de la edición 2027' }),
+  ).toBeVisible();
+  const wall = page.getByRole('region', { name: 'Donaciones', exact: true });
+  await page.getByRole('link', { name: 'Ir a donaciones' }).click();
+  await expect(page).toHaveURL(/\/nosotros#donaciones$/);
+  await expect(wall).toBeInViewport();
+  await expect(
+    wall.getByRole('link', { name: 'recursos@morosario.com.ar' }),
+  ).toHaveAttribute('href', 'mailto:recursos@morosario.com.ar');
   const year = wall.getByRole('region', { name: 'Donaron en 2026' });
   await expect(year.getByText('Ferretería El Galpón')).toBeVisible();
   await expect(year.getByText('Lucía Ferreyra')).toBeVisible();
@@ -51,21 +63,19 @@ test('admins edit the texts and the donors, and the public page keeps the change
 
   await page.getByRole('button', { name: 'Editar textos' }).click();
   await dialog.getByLabel('Título principal').fill('Quiénes somos');
-  await dialog.getByRole('button', { name: 'Quitar sección 3' }).click();
+  await dialog.getByRole('button', { name: 'Quitar sección 10' }).click();
   await dialog.getByRole('button', { name: 'Agregar sección' }).click();
-  const added = dialog.getByRole('group', { name: 'Sección 3', exact: true });
-  await added.getByLabel('Título *', { exact: true }).fill('Nuestra historia');
+  const added = dialog.getByRole('group', { name: 'Sección 10', exact: true });
+  await added.getByLabel('Título *', { exact: true }).fill('Contacto');
   await added
     .getByLabel('Texto *', { exact: true })
     .fill('Primer párrafo.\n\nEscribinos a equipo@example.com.');
-  await dialog.getByRole('button', { name: 'Subir sección 3' }).click();
+  await dialog.getByRole('button', { name: 'Subir sección 10' }).click();
   await dialog.getByLabel('Cómo donar').fill('');
   await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(dialog).not.toBeVisible();
   await expect(
-    page.getByText(
-      '3 secciones: Qué hacemos, Nuestra historia, Cómo nos organizamos',
-    ),
+    page.getByText(/10 secciones: .*Contacto, Manos a la Obra en Argentina/),
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Nuevo donante' }).click();
@@ -113,7 +123,14 @@ test('admins edit the texts and the donors, and the public page keeps the change
   ).resolves.toEqual([
     'Qué hacemos',
     'Nuestra historia',
+    'Barrios donde trabajamos',
     'Cómo nos organizamos',
+    'Áreas del equipo',
+    'Equipo de la edición 2027',
+    'Cómo sumarte',
+    'Pastoral Universitaria de Rosario',
+    'Contacto',
+    'Manos a la Obra en Argentina',
     'Donaciones',
   ]);
   await expect(
@@ -136,4 +153,50 @@ test('admins edit the texts and the donors, and the public page keeps the change
   ).toContainText('Aserradero Sur');
   await expect(wall.getByText('Tomás Villalba')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('admins can load the published 2026 donor lists and keep an existing donor', async ({
+  page,
+}) => {
+  await page.goto('/admin');
+  await page.getByRole('button', { name: 'Explorar panel de prueba' }).click();
+  await page.getByRole('tab', { name: 'Nosotros', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+
+  await page.getByRole('button', { name: 'Nuevo donante' }).click();
+  await dialog.getByLabel('Nombre *', { exact: true }).fill('Mayper S.A.');
+  await dialog.getByLabel('Detalle').fill('Registro existente');
+  await dialog.getByRole('button', { name: 'Agregar donante' }).click();
+  await expect(dialog).not.toBeVisible();
+
+  await page.getByRole('button', { name: 'Agregar varios' }).click();
+  await dialog.getByLabel('Año de la donación').fill('2025');
+  await dialog
+    .getByRole('button', { name: 'Cargar empresas y organizaciones' })
+    .click();
+  await expect(dialog.getByLabel('Año de la donación')).toHaveValue('2026');
+  await expect(
+    dialog.getByRole('radio', { name: 'Empresa u organización' }),
+  ).toBeChecked();
+  await expect(dialog.getByLabel('Nombres')).toHaveValue(
+    /Le Coq[\s\S]*Mayper S\.A\./,
+  );
+  await dialog.getByRole('button', { name: 'Agregar donantes' }).click();
+  await expect(page.getByText(/Agregamos 41 donantes/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Agregar varios' }).click();
+  await dialog.getByRole('button', { name: 'Cargar personas' }).click();
+  await expect(dialog.getByRole('radio', { name: 'Persona' })).toBeChecked();
+  await expect(dialog.getByLabel('Nombres')).toHaveValue('Adriana Bugnone');
+  await dialog.getByRole('button', { name: 'Agregar donantes' }).click();
+  await expect(dialog).not.toBeVisible();
+
+  await page.goto('/nosotros#donaciones');
+  const year = page.getByRole('region', { name: 'Donaron en 2026' });
+  await expect(year.getByText('Mayper S.A.', { exact: true })).toHaveCount(1);
+  await expect(year.getByText('Registro existente')).toBeVisible();
+  await expect(year.getByText('Le Coq', { exact: true })).toBeVisible();
+  await expect(
+    year.getByText('Adriana Bugnone', { exact: true }),
+  ).toBeVisible();
 });
