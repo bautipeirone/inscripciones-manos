@@ -274,11 +274,16 @@ export function validateRegistration(
   )
     throw new Error('El formulario cambió. Volvé a abrirlo.');
   for (const q of event.questions) {
-    const answer = (input.answers[q.id] ?? '').trim();
-    if (q.required && !answer) throw new Error(`Completá: ${q.label}`);
+    const answer = input.answers[q.id] ?? '';
+    const trimmedAnswer = answer.trim();
+    if (q.required && !trimmedAnswer) throw new Error(`Completá: ${q.label}`);
+    // Accept the exact option value while preserving the existing trimmed match.
     if (
-      answer.length > 2000 ||
-      (answer && q.type === 'select' && !q.options.includes(answer))
+      trimmedAnswer.length > 2000 ||
+      (trimmedAnswer &&
+        q.type === 'select' &&
+        !q.options.includes(answer) &&
+        !q.options.includes(trimmedAnswer))
     )
       throw new Error(`Revisá: ${q.label}`);
   }
