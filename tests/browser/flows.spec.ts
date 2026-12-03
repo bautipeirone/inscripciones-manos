@@ -663,10 +663,30 @@ test('studies, emergency contact and barrio choice reach the team, which confirm
   await expect(barrio).toContainText('Elegiste Barrio Oeste');
   await expect(barrio.getByText('Pendiente de confirmación')).toBeVisible();
   await barrio.getByText('Agregar una edición anterior').click();
-  await barrio.getByLabel('Edición').selectOption('2019');
-  await barrio
-    .getByRole('textbox', { name: 'Barrio', exact: true })
-    .fill('Barrio Las Flores');
+  const historicalEdition = barrio.getByRole('combobox', { name: 'Edición' });
+  await historicalEdition.selectOption('2013');
+  const historicalZone = barrio.getByRole('combobox', {
+    name: 'Barrio',
+    exact: true,
+  });
+  await expect(historicalZone.getByRole('option')).toHaveText([
+    'Elegí un barrio',
+    'La Ribera',
+    'Carmen del Sauce',
+    'Otro barrio',
+  ]);
+  await historicalZone.selectOption('Carmen del Sauce');
+  await barrio.getByRole('button', { name: 'Agregar edición' }).click();
+  await expect(
+    barrio.locator('.zone-history li').filter({ hasText: '2013' }),
+  ).toContainText('Carmen del Sauce');
+
+  await historicalEdition.selectOption('2019');
+  await expect(
+    historicalZone.getByRole('option', { name: 'La Ribera' }),
+  ).toHaveCount(0);
+  await historicalZone.selectOption({ label: 'Otro barrio' });
+  await barrio.getByLabel('Nombre del barrio').fill('Barrio Las Flores');
   await barrio.getByRole('button', { name: 'Agregar edición' }).click();
   await expect(
     barrio.locator('.zone-history li').filter({ hasText: '2019' }),

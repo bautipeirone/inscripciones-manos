@@ -32,6 +32,7 @@ import {
   type DonorInput,
   type DonorKind,
 } from './about';
+import historicalCycles from './historicalZoneCycles.json';
 import {
   assignTarget,
   assignmentAt,
@@ -41,11 +42,11 @@ import {
   requestTarget,
   validatePastEdition,
   zoneOverview,
+  type ParticipantZoneOverview,
   type PastEdition,
   type Zone,
   type ZoneAssignment,
   type ZoneCycle,
-  type ZoneOverview,
 } from './zones';
 import {
   eventSummary,
@@ -90,7 +91,7 @@ type Data = {
   signOut: () => Promise<void>;
   saveProfile: (profile: ProfileDetails) => Promise<void>;
   // The participant's barrio for the current cycle and their history.
-  zone: ZoneOverview | null | undefined;
+  zone: ParticipantZoneOverview | null | undefined;
   requestZone: (zoneId: string) => Promise<void>;
   withdrawZoneRequest: () => Promise<void>;
   addPastEdition: (input: { edition: number; zone: string }) => Promise<void>;
@@ -734,7 +735,12 @@ export function DemoData({ children }: { children: ReactNode }) {
             ),
           }));
         },
-        zone: account ? overview(account._id, editionOf(Date.now())) : null,
+        zone: account
+          ? {
+              ...overview(account._id, editionOf(Date.now())),
+              historicalCycles,
+            }
+          : null,
         requestZone: async (zoneId) => {
           if (!account) throw new Error('Ingresá a tu cuenta.');
           const { cycle } = zoneWithCycle(zoneId);
