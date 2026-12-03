@@ -18,7 +18,9 @@ import {
 } from 'lucide-react';
 import { useData } from './data';
 import { Inventories } from './Inventories';
+import { ConfirmationEmail } from './ConfirmationEmail';
 import { AboutAdmin } from './AboutAdmin';
+import { RegistrationEmailsAdmin } from './RegistrationEmailsAdmin';
 import {
   csvCell,
   formatDate,
@@ -39,9 +41,9 @@ import { SiteHeader, SiteFooter } from './Layout';
 
 export function Admin({ onHome }: { onHome: () => void }) {
   const data = useData();
-  const [tab, setTab] = useState<'activities' | 'inventories' | 'about'>(
-    'activities',
-  );
+  const [tab, setTab] = useState<
+    'activities' | 'inventories' | 'about' | 'emails'
+  >('activities');
   const [editor, setEditor] = useState<Event | 'new' | null>(null);
   const [view, setView] = useState<Event | null>(null);
   const [search, setSearch] = useState('');
@@ -174,6 +176,17 @@ export function Admin({ onHome }: { onHome: () => void }) {
           >
             Nosotros
           </button>
+          <button
+            id="emails-tab"
+            role="tab"
+            aria-selected={tab === 'emails'}
+            aria-controls="emails-panel"
+            tabIndex={tab === 'emails' ? 0 : -1}
+            className={tab === 'emails' ? 'active' : ''}
+            onClick={() => setTab('emails')}
+          >
+            Correos
+          </button>
         </div>
         {error && (
           <p className="error" role="alert">
@@ -195,6 +208,14 @@ export function Admin({ onHome }: { onHome: () => void }) {
           hidden={tab !== 'about'}
         >
           {tab === 'about' && <AboutAdmin />}
+        </section>
+        <section
+          id="emails-panel"
+          role="tabpanel"
+          aria-labelledby="emails-tab"
+          hidden={tab !== 'emails'}
+        >
+          {tab === 'emails' && <RegistrationEmailsAdmin />}
         </section>
         <section
           id="activities-panel"
@@ -1054,6 +1075,15 @@ function RegistrationList({
               </div>
             ))}
           </dl>
+          {data.demo ? (
+            <p className="muted small">La demostración no envía correos.</p>
+          ) : (
+            <ConfirmationEmail
+              key={detail._id}
+              registrationId={detail._id}
+              disabled={deleting}
+            />
+          )}
           {!!detail.attachments?.length && (
             <div className="attachment-list">
               <h4>Documentos adjuntos</h4>
