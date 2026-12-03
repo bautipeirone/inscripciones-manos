@@ -11,6 +11,52 @@ import {
 import type { Doc, Id } from './_generated/dataModel';
 import { requireAdmin } from './admin';
 import { confirmationTemplate } from './emailTemplate';
+import { registrationEmailFields } from './schema';
+import { prepareRegistrationEmail } from '../src/registrationEmail';
+import { eventEdition } from '../src/zones';
+
+function findSettings(
+  ctx: QueryCtx,
+  edition: number,
+  kind: Doc<'events'>['kind'],
+) {
+  return ctx.db
+    .query('registrationEmailSettings')
+    .withIndex('by_edition_kind', (q) =>
+      q.eq('edition', edition).eq('kind', kind),
+    )
+    .unique();
+}
+
+export const listSettings = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const settings = await ctx.db.query('registrationEmailSettings').collect();
+    return settings.map(({ edition, kind, payment, contacts }) => ({
+      edition,
+      kind,
+      payment,
+      contacts,
+    }));
+  },
+});
+
+export const saveSettings = mutation({
+  args: { settings: v.object(registrationEmailFields) },
+  handler: async (ctx, { settings }) => {
+    await requireAdmin(ctx);
+    let value;
+    try {
+      value = prepareRegistrationEmail(settings);
+    } catch (error) {
+      throw new ConvexError((error as Error).message);
+    }
+    const existing = await findSettings(ctx, value.edition, value.kind);
+    if (existing) await ctx.db.replace(existing._id, value);
+    else await ctx.db.insert('registrationEmailSettings', value);
+  },
+});
 
 // Read configuration per invocation so fixing deployment variables also fixes retries.
 export function resendClient() {
@@ -34,10 +80,11 @@ export async function queueConfirmation(
   event: Doc<'events'>,
   registration: Doc<'registrations'>,
 ) {
+  const settings = await findSettings(ctx, eventEdition(event), event.kind);
   const id = await ctx.db.insert('confirmationEmails', {
     registrationId: registration._id,
     to: registration.email,
-    ...confirmationTemplate(event, registration),
+    ...confirmationTemplate(event, registration, settings ?? undefined),
     state: 'pending',
     attempts: 0,
   });

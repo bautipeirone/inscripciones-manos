@@ -32,6 +32,12 @@ Desplegá el backend antes del frontend. Los campos nuevos de configuración y e
 
 El correo se programa al guardar una inscripción nueva a una actividad, con o sin cuenta y con o sin documentos. Incluye los datos de la actividad y de la inscripción. Si se requiere aprobación manual, confirma la recepción de la solicitud e indica que queda pendiente. Crear una cuenta no genera un correo de bienvenida ni de verificación.
 
+### Editar pagos y contactos
+
+En **Administración → Correos**, elegí la edición y el tipo de actividad. Las visitas de agosto a diciembre usan la edición del Manos a la Obra del enero siguiente. Cada tipo tiene su propia configuración de importes, cuotas, fechas, cuenta bancaria, envío de comprobantes y contactos por WhatsApp o email. Si los campos de pago están vacíos, el correo omite esa sección. Si la inscripción queda pendiente, el correo indica que hay que esperar la confirmación antes de pagar.
+
+La **Vista previa** muestra la plantilla con los cambios que estés editando. Podés elegir una actividad y probar el estado aceptado o pendiente. Al guardar, la configuración se aplica a las nuevas inscripciones del tipo y la edición seleccionados. Los correos ya encolados conservan los datos que tenían al registrarse.
+
 ### Configurar el envío
 
 Convex aloja la cola, los reintentos y el webhook mediante el [componente de Resend](https://github.com/get-convex/resend). Configurá estas variables en **Settings → Environment Variables** de cada deployment de Convex.

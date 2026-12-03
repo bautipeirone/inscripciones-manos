@@ -66,6 +66,10 @@ import {
   type RegistrationInput,
   type RegistrationResult,
 } from './domain';
+import {
+  prepareRegistrationEmail,
+  type RegistrationEmailSettings,
+} from './registrationEmail';
 
 type Data = {
   demo: boolean;
@@ -128,6 +132,8 @@ type Data = {
     year: number;
   }) => Promise<DonorBatchResult>;
   removeDonor: (id: string) => Promise<void>;
+  registrationEmails: RegistrationEmailSettings[] | undefined;
+  saveRegistrationEmail: (settings: RegistrationEmailSettings) => Promise<void>;
 };
 const Context = createContext<Data | null>(null);
 export function useData() {
@@ -150,6 +156,11 @@ export function LiveData({ children }: { children: ReactNode }) {
   const publicEvents = useQuery(api.events.listPublic);
   const adminEvents = useQuery(api.events.listAdmin, viewer ? {} : 'skip');
   const inventories = useQuery(api.inventories.listAdmin, viewer ? {} : 'skip');
+  const registrationEmails = useQuery(
+    api.emails.listSettings,
+    viewer ? {} : 'skip',
+  );
+  const saveRegistrationEmail = useMutation(api.emails.saveSettings);
   const about = useQuery(api.about.get);
   const donors = useQuery(api.about.listDonors);
   const saveAbout = useMutation(api.about.save);
@@ -188,6 +199,10 @@ export function LiveData({ children }: { children: ReactNode }) {
         admin: viewer ?? null,
         account: account ?? null,
         history: isAuthenticated ? history : [],
+        registrationEmails,
+        saveRegistrationEmail: async (settings) => {
+          await saveRegistrationEmail({ settings });
+        },
         inventories,
         saveInventory: async (inventory, id) => {
           await saveInventory({
@@ -465,6 +480,7 @@ type DemoState = {
   pastEditions: (PastEdition & { userId: string })[];
   about: AboutContent | null;
   donors: Donor[];
+  registrationEmails: RegistrationEmailSettings[];
 };
 function readDemo(): DemoState {
   try {
@@ -488,6 +504,9 @@ function readDemo(): DemoState {
             : [],
           about: Array.isArray(data.about?.sections) ? data.about : null,
           donors: Array.isArray(data.donors) ? data.donors : seedDonors(),
+          registrationEmails: Array.isArray(data.registrationEmails)
+            ? data.registrationEmails
+            : [],
         };
     }
   } catch {
@@ -504,6 +523,7 @@ function readDemo(): DemoState {
     pastEditions: [],
     about: null,
     donors: seedDonors(),
+    registrationEmails: [],
   };
 }
 // Mirrors the backend: the same account or, as a hint, the same email.
@@ -575,6 +595,21 @@ export function DemoData({ children }: { children: ReactNode }) {
             })
           : [],
         events: data.events,
+        registrationEmails: admin ? data.registrationEmails : undefined,
+        saveRegistrationEmail: async (settings) => {
+          if (!admin) throw new Error('Acceso no autorizado.');
+          const value = prepareRegistrationEmail(settings);
+          setData((old) => ({
+            ...old,
+            registrationEmails: [
+              ...old.registrationEmails.filter(
+                (item) =>
+                  item.edition !== value.edition || item.kind !== value.kind,
+              ),
+              value,
+            ],
+          }));
+        },
         inventories: admin ? data.inventories : undefined,
         saveInventory: async (inventory, id) => {
           if (!admin) throw new Error('Acceso no autorizado.');
