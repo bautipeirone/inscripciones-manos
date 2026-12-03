@@ -147,6 +147,12 @@ export default defineSchema({
     'by_cycle',
     ['cycleId'],
   ),
+  // Some historical cycles ran in parallel.
+  historicalZoneCycles: defineTable({
+    startYear: v.number(),
+    endYear: v.number(),
+    zones: v.array(v.string()),
+  }).index('by_start', ['startYear']),
   // A person's barrio in a cycle from one edition on. Moving someone adds a
   // row from a later edition, so earlier editions keep their barrio.
   zoneAssignments: defineTable({

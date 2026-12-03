@@ -12,7 +12,12 @@ import {
   type HistoryEntry,
 } from './domain';
 import { errorMessage } from './ui';
-import { FIRST_EDITION, type ZoneOverview } from './zones';
+import {
+  cycleLabel,
+  FIRST_EDITION,
+  type ParticipantZoneOverview,
+  type ZoneOverview,
+} from './zones';
 
 // Only activity pages are valid destinations after signing in.
 export const safeNext = (next: string | null) =>
@@ -658,15 +663,22 @@ function CurrentZone({ overview }: { overview: ZoneOverview }) {
   );
 }
 
-function ZoneHistory({ overview }: { overview: ZoneOverview }) {
+function ZoneHistory({ overview }: { overview: ParticipantZoneOverview }) {
   const data = useData();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [selectedEdition, setSelectedEdition] = useState<number>();
+  const [selectedZone, setSelectedZone] = useState('');
   const taken = new Set(overview.history.map((h) => h.edition));
   const years = Array.from(
     { length: overview.edition - FIRST_EDITION },
     (_, i) => overview.edition - 1 - i,
   ).filter((year) => !taken.has(year));
+  const edition = years.find((year) => year === selectedEdition) ?? years[0];
+  const cycles = (overview.historicalCycles ?? []).filter(
+    (cycle) => cycle.startYear <= edition && edition <= cycle.endYear,
+  );
+  const manualZone = !cycles.length || selectedZone === '__other__';
   return (
     <div className="zone-history">
       <h3>Mis barrios por edición</h3>
@@ -729,8 +741,12 @@ function ZoneHistory({ overview }: { overview: ZoneOverview }) {
             try {
               await data.addPastEdition({
                 edition: Number(values.get('edition')),
-                zone: String(values.get('zone') ?? ''),
+                zone: String(
+                  values.get('zone') ?? values.get('knownZone') ?? '',
+                ),
               });
+              setSelectedEdition(undefined);
+              setSelectedZone('');
               form.reset();
             } catch (err) {
               setError(errorMessage(err));
@@ -746,16 +762,50 @@ function ZoneHistory({ overview }: { overview: ZoneOverview }) {
           <div className="form-row">
             <label>
               Edición
-              <select name="edition" required>
+              <select
+                name="edition"
+                required
+                value={edition ?? ''}
+                onChange={(e) => {
+                  setSelectedEdition(Number(e.target.value));
+                  setSelectedZone('');
+                  setError('');
+                }}
+              >
                 {years.map((year) => (
                   <option key={year}>{year}</option>
                 ))}
               </select>
             </label>
-            <label>
-              Barrio
-              <input name="zone" required maxLength={120} />
-            </label>
+            {cycles.length > 0 && (
+              <label>
+                Barrio
+                <select
+                  name="knownZone"
+                  required
+                  value={selectedZone}
+                  onChange={(e) => setSelectedZone(e.target.value)}
+                >
+                  <option value="" disabled>
+                    Elegí un barrio
+                  </option>
+                  {cycles.map((cycle) => (
+                    <optgroup key={cycleLabel(cycle)} label={cycleLabel(cycle)}>
+                      {cycle.zones.map((name) => (
+                        <option key={name}>{name}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                  <option value="__other__">Otro barrio</option>
+                </select>
+              </label>
+            )}
+            {manualZone && (
+              <label>
+                {cycles.length ? 'Nombre del barrio' : 'Barrio'}
+                <input name="zone" required maxLength={120} />
+              </label>
+            )}
           </div>
           <button
             className="button button-outline button-small"

@@ -33,6 +33,14 @@ export type ZoneOverview = {
   placement: ZonePlacement | null;
   history: ZoneHistoryEntry[];
 };
+export type HistoricalZoneCycle = {
+  startYear: number;
+  endYear: number;
+  zones: string[];
+};
+export type ParticipantZoneOverview = ZoneOverview & {
+  historicalCycles: HistoricalZoneCycle[];
+};
 
 // Editions are named after their January Manos a la Obra. August–December
 // diagnostic visits prepare the next January, so they belong to the next one.
