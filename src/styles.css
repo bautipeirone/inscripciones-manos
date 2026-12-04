@@ -1067,6 +1067,20 @@ tr:last-child td {
   font-size: 13px;
   text-align: left;
 }
+.login-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin-top: 12px;
+}
+.login-links button {
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+}
 .account-tabs {
   margin-bottom: 24px;
 }

@@ -1,5 +1,11 @@
 # Funcionalidades
 
+## Recuperar la contraseña
+
+En el ingreso de participantes o del equipo, elegí **¿Olvidaste tu contraseña?** e ingresá el email con el que iniciás sesión. El correo contiene un código de 8 dígitos que vence a los 15 minutos y se puede usar una sola vez. Ingresá el código y una nueva contraseña para volver a iniciar sesión. El cambio invalida las sesiones anteriores.
+
+La recuperación usa la misma configuración de Resend que los [correos de inscripción](#enviar-correos-de-inscripción). En cada deployment de Convex, configurá `SITE_URL` con la URL del sitio y usá un remitente verificado en `EMAIL_FROM`, una clave de envío en `RESEND_API_KEY` y `EMAIL_TEST_MODE=false` para que lleguen correos a direcciones reales. La demo local no envía correos.
+
 ## Barrios
 
 Cada ciclo de ediciones (por ejemplo, 2025–2027) trabaja en un grupo de barrios. La plataforma lo modela así:

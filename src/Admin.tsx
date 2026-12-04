@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useData } from './data';
+import { PasswordRecovery } from './PasswordRecovery';
 import { Inventories } from './Inventories';
 import { ConfirmationEmail } from './ConfirmationEmail';
 import { AboutAdmin } from './AboutAdmin';
@@ -385,89 +386,111 @@ export function Admin({ onHome }: { onHome: () => void }) {
 }
 function Login() {
   const data = useData();
+  const [recovering, setRecovering] = useState(false);
+  const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return (
     <div className="site-shell">
       <SiteHeader />
       <main className="login-page">
-        <div className="login-card">
-          <h1>Ingresar</h1>
-          <p>Acceso exclusivo para el Equipo de Inscripciones.</p>
-          {data.account && !data.demo && (
-            <p className="notice" role="status">
-              Ingresaste como participante con {data.account.accountEmail}. Esta
-              cuenta no tiene acceso a la administración.
-            </p>
-          )}
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              setError('');
-              const form = new FormData(e.currentTarget);
-              try {
-                await data.signIn(
-                  String(form.get('email') ?? ''),
-                  String(form.get('password') ?? ''),
-                );
-              } catch {
-                setError(
-                  'No pudimos iniciar sesión. Revisá el email, la contraseña y tu conexión.',
-                );
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {data.demo ? (
-              <p className="notice">
-                Esta es una demostración local del panel. No se necesita
-                contraseña y no se accede a datos reales.
-              </p>
-            ) : (
-              <>
-                <label>
-                  Correo electrónico
-                  <input
-                    name="email"
-                    type="email"
-                    autoComplete="username"
-                    required
-                  />
-                </label>
-                <label>
-                  Contraseña
-                  <input
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                  />
-                </label>
-              </>
-            )}
-            {error && (
-              <p className="error" role="alert">
-                {error}
+        {recovering && data.passwordRecovery ? (
+          <PasswordRecovery
+            actions={data.passwordRecovery}
+            initialEmail={email}
+            onBack={() => setRecovering(false)}
+          />
+        ) : (
+          <div className="login-card">
+            <h1>Ingresar</h1>
+            <p>Acceso exclusivo para el Equipo de Inscripciones.</p>
+            {data.account && !data.demo && (
+              <p className="notice" role="status">
+                Ingresaste como participante con {data.account.accountEmail}.
+                Esta cuenta no tiene acceso a la administración.
               </p>
             )}
-            <button className="button full-width" disabled={busy}>
-              {busy
-                ? 'Ingresando…'
-                : data.demo
-                  ? 'Explorar panel de prueba'
-                  : 'Ingresar'}
-              <ArrowRight size={18} />
-            </button>
-          </form>
-          <small>
-            Acceso exclusivo para administradores.
-            <br />
-            {!data.demo &&
-              'Si olvidaste tu contraseña, contactá a quien administra la plataforma.'}
-          </small>
-        </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusy(true);
+                setError('');
+                const form = new FormData(e.currentTarget);
+                try {
+                  await data.signIn(
+                    String(form.get('email') ?? ''),
+                    String(form.get('password') ?? ''),
+                  );
+                } catch {
+                  setError(
+                    'No pudimos iniciar sesión. Revisá el email, la contraseña y tu conexión.',
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {data.demo ? (
+                <p className="notice">
+                  Esta es una demostración local del panel. No se necesita
+                  contraseña y no se accede a datos reales.
+                </p>
+              ) : (
+                <>
+                  <label>
+                    Correo electrónico
+                    <input
+                      name="email"
+                      type="email"
+                      autoComplete="username"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      maxLength={254}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Contraseña
+                    <input
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                    />
+                  </label>
+                </>
+              )}
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+              <button className="button full-width" disabled={busy}>
+                {busy
+                  ? 'Ingresando…'
+                  : data.demo
+                    ? 'Explorar panel de prueba'
+                    : 'Ingresar'}
+                <ArrowRight size={18} />
+              </button>
+            </form>
+            {data.passwordRecovery && (
+              <div className="login-links">
+                <button
+                  type="button"
+                  className="text-link"
+                  disabled={busy}
+                  onClick={() => {
+                    setError('');
+                    setRecovering(true);
+                  }}
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </main>
       <SiteFooter />
     </div>
