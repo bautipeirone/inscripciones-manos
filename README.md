@@ -23,6 +23,7 @@ En una compilación de producción **no existe el acceso de prueba**. Sin Convex
 - Cuentas opcionales de participantes en `/account`: registro, ingreso y cierre de sesión desde el sitio público. La página tiene dos pestañas:
   - **Mis inscripciones**: inscripciones próximas y anteriores, con su estado de aprobación, los datos y respuestas enviados y los nombres de los documentos adjuntos.
   - **Mis datos** (`/account#datos`): nombre, email de contacto y teléfono, que completan los formularios y se pueden cambiar antes de cada envío; carrera opcional y si ya se recibió o sigue estudiando; contacto de emergencia (nombre, vínculo y teléfono); y el barrio del ciclo actual con el historial de barrios por edición (ver [Barrios](docs/funcionalidades.md#barrios)).
+- [Recuperación de contraseña por email](docs/funcionalidades.md#recuperar-la-contraseña) para participantes y administradores.
 - En `/admin`, cada inscripción indica si se hizo con cuenta, cuántas otras inscripciones tiene la misma persona (por cuenta o por email) y su barrio para la edición de la actividad. El detalle muestra estudios, contacto de emergencia, esas otras actividades y los barrios por edición, y permite confirmar, asignar o cambiar el barrio. El CSV incluye todos esos datos.
 - Formularios con preguntas cortas, largas o de selección; campos obligatorios configurables.
 - Un registro por email normalizado y evento. Una persona puede participar en varios eventos. Los reintentos no reemplazan respuestas anteriores.

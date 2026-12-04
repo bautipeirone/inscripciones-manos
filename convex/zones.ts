@@ -101,7 +101,18 @@ export const mine = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return null;
-    return await overviewFor(ctx, userId, editionOf(Date.now()));
+    const [overview, cycles] = await Promise.all([
+      overviewFor(ctx, userId, editionOf(Date.now())),
+      ctx.db.query('historicalZoneCycles').withIndex('by_start').collect(),
+    ]);
+    return {
+      ...overview,
+      historicalCycles: cycles.map(({ startYear, endYear, zones }) => ({
+        startYear,
+        endYear,
+        zones,
+      })),
+    };
   },
 });
 async function zoneInCycle(ctx: MutationCtx, zoneId: Id<'zones'>) {

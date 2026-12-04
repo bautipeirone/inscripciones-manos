@@ -32,6 +32,7 @@ import {
   type DonorInput,
   type DonorKind,
 } from './about';
+import historicalCycles from './historicalZoneCycles.json';
 import {
   assignTarget,
   assignmentAt,
@@ -41,11 +42,11 @@ import {
   requestTarget,
   validatePastEdition,
   zoneOverview,
+  type ParticipantZoneOverview,
   type PastEdition,
   type Zone,
   type ZoneAssignment,
   type ZoneCycle,
-  type ZoneOverview,
 } from './zones';
 import {
   eventSummary,
@@ -71,6 +72,11 @@ import {
   type RegistrationEmailSettings,
 } from './registrationEmail';
 
+export type PasswordRecoveryActions = {
+  request: (email: string) => Promise<void>;
+  confirm: (email: string, code: string, newPassword: string) => Promise<void>;
+};
+
 type Data = {
   demo: boolean;
   loading: boolean;
@@ -87,10 +93,11 @@ type Data = {
     email: string;
     password: string;
   }) => Promise<void>;
+  passwordRecovery: PasswordRecoveryActions | null;
   signOut: () => Promise<void>;
   saveProfile: (profile: ProfileDetails) => Promise<void>;
   // The participant's barrio for the current cycle and their history.
-  zone: ZoneOverview | null | undefined;
+  zone: ParticipantZoneOverview | null | undefined;
   requestZone: (zoneId: string) => Promise<void>;
   withdrawZoneRequest: () => Promise<void>;
   addPastEdition: (input: { edition: number; zone: string }) => Promise<void>;
@@ -227,6 +234,21 @@ export function LiveData({ children }: { children: ReactNode }) {
         },
         signIn,
         participantSignIn: signIn,
+        passwordRecovery: {
+          request: async (email) => {
+            await auth.signIn('password', { flow: 'reset', email });
+          },
+          confirm: async (email, code, newPassword) => {
+            const { signingIn } = await auth.signIn('password', {
+              flow: 'reset-verification',
+              email,
+              code,
+              newPassword,
+            });
+            if (!signingIn)
+              throw new Error('No pudimos cambiar tu contraseña.');
+          },
+        },
         participantSignUp: async ({ name, email, password }) => {
           await auth.signIn('password', {
             name,
@@ -687,6 +709,7 @@ export function DemoData({ children }: { children: ReactNode }) {
         signIn: async () => {
           setAdmin({ name: 'Equipo Manos', email: 'demo@manos.local' });
         },
+        passwordRecovery: null,
         participantSignIn: async (email) => {
           const found = data.accounts.find(
             (a) => a.accountEmail === normalizeEmail(email),
@@ -734,7 +757,12 @@ export function DemoData({ children }: { children: ReactNode }) {
             ),
           }));
         },
-        zone: account ? overview(account._id, editionOf(Date.now())) : null,
+        zone: account
+          ? {
+              ...overview(account._id, editionOf(Date.now())),
+              historicalCycles,
+            }
+          : null,
         requestZone: async (zoneId) => {
           if (!account) throw new Error('Ingresá a tu cuenta.');
           const { cycle } = zoneWithCycle(zoneId);

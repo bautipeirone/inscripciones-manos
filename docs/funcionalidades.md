@@ -1,5 +1,11 @@
 # Funcionalidades
 
+## Recuperar la contraseña
+
+En el ingreso de participantes o del equipo, elegí **¿Olvidaste tu contraseña?** e ingresá el email con el que iniciás sesión. El correo contiene un código de 8 dígitos que vence a los 15 minutos y se puede usar una sola vez. Ingresá el código y una nueva contraseña para volver a iniciar sesión. El cambio invalida las sesiones anteriores.
+
+La recuperación usa la misma configuración de Resend que los [correos de inscripción](#enviar-correos-de-inscripción). En cada deployment de Convex, configurá `SITE_URL` con la URL del sitio y usá un remitente verificado en `EMAIL_FROM`, una clave de envío en `RESEND_API_KEY` y `EMAIL_TEST_MODE=false` para que lleguen correos a direcciones reales. La demo local no envía correos.
+
 ## Barrios
 
 Cada ciclo de ediciones (por ejemplo, 2025–2027) trabaja en un grupo de barrios. La plataforma lo modela así:
@@ -17,6 +23,29 @@ npx convex run zones:createCycle '{"startYear":2025,"endYear":2027,"zones":["Bar
 ```
 
 Usá `--prod` para producción y reemplazá los nombres por los barrios reales. Los ciclos no pueden superponerse. Sin un ciclo cargado para la edición actual, la cuenta indica que los barrios todavía no están disponibles.
+
+### Barrios para el historial
+
+En **Mi cuenta → Mis datos → Barrio**, elegí **Agregar una edición anterior**. El selector muestra los barrios registrados para ese año agrupados por su ciclo. **Otro barrio** permite cargar un nombre que no figure en el catálogo.
+
+| Ciclo | Barrios |
+| --- | --- |
+| 2011–2013 | La Ribera, Villa Gobernador Gálvez |
+| 2013–2015 | Carmen del Sauce |
+| 2014–2016 | 9 de Julio, Villa Constitución |
+| 2016–2018 | La Costa, Fighiera |
+| 2017–2018 | Unión, Villa Constitución |
+| 2019–2022 | Camino Muerto y Espinillo, Granadero Baigorria. Batallán, Capitán Bermúdez. Granaderos, Fray Luis Beltrán. |
+| 2023–2025 | San José, La Usina y 2 de Abril, Cañada de Gómez |
+| 2026–2028 | Tablada, Tío Rolo y Triángulo, Rosario |
+
+Los rangos del catálogo pueden superponerse porque hubo ciclos que avanzaron en paralelo. Las fichas rosarinas confirman el inicio en 2026 y la continuidad en 2027. El cierre en 2028 corresponde al ciclo configurado en desarrollo. [Índice de barrios del sitio anterior](https://www.morosario.com.ar/index.php?action=portal/showSection&id_section=143&mnuId_parent=2) · [Ficha de Tablada](https://www.morosario.com.ar/contenidos/2025/09/23/Editorial_2947.php).
+
+Para cargar el catálogo en una base vacía, importá `src/historicalZoneCycles.json` en la tabla `historicalZoneCycles`.
+
+```bash
+npx convex import --table historicalZoneCycles src/historicalZoneCycles.json
+```
 
 La función de inventarios agrega la tabla `inventories` y las operaciones privadas `inventories:listAdmin`, `inventories:save` e `inventories:remove`. Desplegá también estos cambios de backend antes de publicar el frontend. No requiere migrar actividades ni inscripciones existentes. La demo conserva sus datos anteriores y empieza con una lista de inventarios vacía.
 

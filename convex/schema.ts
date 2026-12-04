@@ -1,6 +1,7 @@
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 import { authTables } from '@convex-dev/auth/server';
+import { rateLimitTables } from 'convex-helpers/server/rateLimit';
 
 export const questionValidator = v.object({
   id: v.string(),
@@ -108,6 +109,7 @@ export const zoneStatus = v.union(
 );
 export default defineSchema({
   ...authTables,
+  ...rateLimitTables,
   admins: defineTable({ userId: v.id('users') }).index('by_user', ['userId']),
   inventories: defineTable(inventoryFields).index('by_date', ['date']),
   registrationEmailSettings: defineTable(registrationEmailFields).index(
@@ -147,6 +149,12 @@ export default defineSchema({
     'by_cycle',
     ['cycleId'],
   ),
+  // Some historical cycles ran in parallel.
+  historicalZoneCycles: defineTable({
+    startYear: v.number(),
+    endYear: v.number(),
+    zones: v.array(v.string()),
+  }).index('by_start', ['startYear']),
   // A person's barrio in a cycle from one edition on. Moving someone adds a
   // row from a later edition, so earlier editions keep their barrio.
   zoneAssignments: defineTable({

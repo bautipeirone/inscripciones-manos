@@ -4,6 +4,7 @@ import schema from '../convex/schema';
 import { api, internal } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import type { EventInput } from '../src/domain';
+import historicalCycles from '../src/historicalZoneCycles.json';
 import { editionOf, eventEdition } from '../src/zones';
 const modules = import.meta.glob('../convex/**/*.ts');
 // October 2026 belongs to the edition of Manos a la Obra 2027.
@@ -272,6 +273,20 @@ describe('barrio choice', () => {
 });
 
 describe('barrio history', () => {
+  test('the participant can read every historical cycle even when years overlap', async () => {
+    const { t, ana } = await setup();
+    await t.run(async (ctx) => {
+      for (const cycle of historicalCycles) {
+        await ctx.db.insert('historicalZoneCycles', cycle);
+      }
+    });
+    expect(await ana.query(api.zones.mine, {})).toMatchObject({
+      cycle: { label: '2025–2027' },
+      historicalCycles,
+      history: [],
+    });
+  });
+
   test('the barrio carries over within a cycle, skipped editions do not appear, and moves keep the past', async () => {
     const { t, admin, ana, anaId, zone } = await setup();
     await inscribe(t, anaId, january(2025));
