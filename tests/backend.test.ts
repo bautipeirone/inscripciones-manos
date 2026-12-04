@@ -1,7 +1,18 @@
-import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { convexTest, type TestConvex } from 'convex-test';
+import resendTest from '@convex-dev/resend/test';
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
+import workpoolTest from '@convex-dev/workpool/test';
 import schema from '../convex/schema';
-import { api } from '../convex/_generated/api';
+import { api, internal } from '../convex/_generated/api';
 import {
   csvCell,
   formatSchedule,
@@ -94,6 +105,138 @@ async function signUp(
   );
   return t.withIdentity({ subject: `${userId}|session` });
 }
+describe('password recovery', () => {
+  const email = 'cuenta@example.com';
+  const otherEmail = 'otra@example.com';
+  const newPassword = 'una-clave-nueva-segura';
+  const invalidCode = 'El código no es válido o venció';
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(date);
+    vi.stubEnv('SITE_URL', 'https://inscripciones.example.com');
+    vi.stubEnv('RESEND_API_KEY', 're_test');
+    vi.stubEnv('EMAIL_FROM', 'Manos <inscripciones@example.com>');
+    vi.stubEnv('EMAIL_TEST_MODE', 'false');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ data: [{ id: crypto.randomUUID() }] })),
+    );
+  });
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  function recoverySetup() {
+    const t = convexTest(schema, modules);
+    resendTest.register(t);
+    rateLimiterTest.register(t, 'resend/rateLimiter');
+    workpoolTest.register(t, 'resend/emailWorkpool');
+    workpoolTest.register(t, 'resend/callbackWorkpool');
+    const auth = (params: Record<string, string>) =>
+      t.action(api.auth.signIn, { provider: 'password', params });
+    const request = (email: string) => auth({ flow: 'reset', email });
+    const verify = (email: string, code: string) =>
+      auth({ flow: 'reset-verification', email, code, newPassword });
+    const deliver = async (index = 0) => {
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(index + 1), {
+        timeout: 5_000,
+      });
+      const [, options] = vi.mocked(fetch).mock.calls[index];
+      const [message] = JSON.parse(String(options?.body));
+      expect(message).toMatchObject({
+        to: [email],
+        subject: expect.stringContaining('Recuperá tu contraseña'),
+      });
+      expect(message.text).toContain('15 minutos');
+      expect(message.text).not.toContain(newPassword);
+      return message.text.match(/\b[0-9]{8}\b/)![0] as string;
+    };
+    return { t, auth, request, verify, deliver };
+  }
+
+  test('sends one code to the login address and preserves account access and roles after reset', async () => {
+    const { t, auth, request, verify, deliver } = recoverySetup();
+    const account = await signUp(t, email);
+    await account.mutation(api.participants.saveProfile, {
+      name: 'Participante de prueba',
+      email: 'contacto@example.com',
+      phone: '',
+    });
+    await signUp(t, otherEmail);
+    const userId = await t.run(
+      async (ctx) =>
+        (await ctx.db
+          .query('users')
+          .withIndex('email', (q) => q.eq('email', email))
+          .unique())!._id,
+    );
+    await t.mutation(internal.admin.grant, { userId });
+    const previous = await auth({ flow: 'signIn', email, password });
+    const results = await Promise.all([
+      request('  CUENTA@EXAMPLE.COM '),
+      request(email),
+      request('desconocida@example.com'),
+    ]);
+    expect(results).toEqual(Array(3).fill({ started: true }));
+    const code = await deliver();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(await t.run((ctx) => ctx.db.query('users').collect())).toHaveLength(
+      2,
+    );
+
+    await expect(verify(otherEmail, code)).rejects.toThrow(invalidCode);
+    await expect(
+      verify(email, code === '11111111' ? '22222222' : '11111111'),
+    ).rejects.toThrow(invalidCode);
+    await expect(
+      auth({ flow: 'reset-verification', email, newPassword }),
+    ).rejects.toThrow(invalidCode);
+    await expect(auth({ flow: 'reset', email, code })).resolves.toEqual({
+      started: true,
+    });
+    await expect(verify(' CUENTA@EXAMPLE.COM ', code)).resolves.toMatchObject({
+      tokens: { token: expect.any(String), refreshToken: expect.any(String) },
+    });
+    await expect(verify(email, code)).rejects.toThrow(invalidCode);
+    await expect(auth({ flow: 'signIn', email, password })).rejects.toThrow();
+    await expect(
+      auth({ flow: 'signIn', email, password: newPassword }),
+    ).resolves.toHaveProperty('tokens.token');
+    await expect(
+      t.action(api.auth.signIn, {
+        refreshToken: previous.tokens!.refreshToken,
+      }),
+    ).resolves.toEqual({ tokens: null });
+    expect(await account.query(api.participants.viewer, {})).toMatchObject({
+      accountEmail: email,
+      email: 'contacto@example.com',
+    });
+    expect(await account.query(api.admin.viewer, {})).toMatchObject({ email });
+  });
+
+  test('rejects expired codes and lets the account recover with a fresh code', async () => {
+    const { t, auth, request, verify, deliver } = recoverySetup();
+    await signUp(t, email);
+    await request(email);
+    const expiredCode = await deliver();
+    vi.setSystemTime(Date.now() + 16 * 60_000);
+    await expect(verify(email, expiredCode)).rejects.toThrow(invalidCode);
+    await expect(
+      auth({ flow: 'signIn', email, password }),
+    ).resolves.toHaveProperty('tokens.token');
+    await request(email);
+    const freshCode = await deliver(1);
+    await expect(verify(email, freshCode)).resolves.toHaveProperty(
+      'tokens.token',
+    );
+  });
+});
+
 describe('admin boundary', () => {
   test('anonymous callers cannot create, edit, change visibility or read participants', async () => {
     const { t, eventId } = await setup();

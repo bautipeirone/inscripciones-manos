@@ -212,14 +212,17 @@ export function validateEvent(event: EventInput, requireSchedule = false) {
       throw new Error('Agregá entre 2 y 30 opciones distintas por pregunta.');
   }
 }
+export function validateEmail(email: string) {
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmail(email)) ||
+    email.length > 254
+  )
+    throw new Error('Ingresá un email válido.');
+}
 export function validateProfile(input: Profile) {
   if (input.name.trim().length < 2 || input.name.length > 120)
     throw new Error('Ingresá tu nombre completo.');
-  if (
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmail(input.email)) ||
-    input.email.length > 254
-  )
-    throw new Error('Ingresá un email válido.');
+  validateEmail(input.email);
   if (input.phone.length > 40) throw new Error('Revisá el número de teléfono.');
 }
 export function normalizeProfileDetails(input: ProfileDetails): ProfileDetails {

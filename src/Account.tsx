@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, CalendarDays, Check, MapPin, Trash2 } from 'lucide-react';
 import { ConvexError } from 'convex/values';
 import { useData } from './data';
+import { PasswordRecovery } from './PasswordRecovery';
 import {
   activityEnd,
   activityKind,
@@ -56,10 +57,25 @@ function AccountAccess({
   onSignedIn: (path: string) => void;
 }) {
   const data = useData();
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
+  const [mode, setMode] = useState<'signIn' | 'signUp' | 'recover'>('signIn');
+  const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const signUp = mode === 'signUp';
+  if (mode === 'recover' && data.passwordRecovery) {
+    return (
+      <main className="login-page">
+        <PasswordRecovery
+          actions={data.passwordRecovery}
+          initialEmail={email}
+          onBack={() => setMode('signIn')}
+          onRecovered={() => {
+            if (next) onSignedIn(next);
+          }}
+        />
+      </main>
+    );
+  }
   return (
     <main className="login-page">
       <div className="login-card">
@@ -160,6 +176,8 @@ function AccountAccess({
               name="email"
               type="email"
               autoComplete={signUp ? 'email' : 'username'}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               required
               maxLength={254}
             />
@@ -192,11 +210,23 @@ function AccountAccess({
             <ArrowRight size={18} />
           </button>
         </form>
+        {!signUp && data.passwordRecovery && (
+          <div className="login-links">
+            <button
+              type="button"
+              className="text-link"
+              disabled={busy}
+              onClick={() => {
+                setError('');
+                setMode('recover');
+              }}
+            >
+              ¿Olvidaste tu contraseña?
+            </button>
+          </div>
+        )}
         <small>
           La cuenta es opcional: también podés inscribirte sin crearla.
-          <br />
-          No hay recuperación automática de contraseñas. Si olvidaste la tuya,
-          podés seguir inscribiéndote sin cuenta.
         </small>
       </div>
     </main>
