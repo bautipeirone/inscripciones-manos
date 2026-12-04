@@ -11,6 +11,13 @@ import {
 import { Modal, errorMessage } from './ui';
 import { ATTACHMENT_ACCEPT, validateAttachments } from './attachments';
 import { signInUrl } from './Account';
+import {
+  ParticipantFields,
+  PreviousParticipationFields,
+  readParticipantFields,
+  readPreviousParticipation,
+} from './ParticipantFields';
+import { eventEdition } from './zones';
 
 export function RegistrationForm({
   event,
@@ -100,6 +107,15 @@ export function RegistrationForm({
                   name: String(form.get('name')),
                   email: String(form.get('email')),
                   phone: String(form.get('phone')),
+                  participant: {
+                    ...readParticipantFields(form),
+                    ...(account
+                      ? {}
+                      : {
+                          previousParticipation:
+                            readPreviousParticipation(form),
+                        }),
+                  },
                   answers: Object.fromEntries(
                     event.questions.map((q) => [
                       q.id,
@@ -108,7 +124,6 @@ export function RegistrationForm({
                   ),
                   consent: form.get('consent') === 'on',
                   website: String(form.get('website') ?? ''),
-                  saveProfile: !!account && form.get('saveProfile') === 'on',
                 },
                 files,
               );
@@ -138,8 +153,9 @@ export function RegistrationForm({
           {account ? (
             <p className="muted small">
               Los campos con * son obligatorios. Completamos tus datos con tu
-              cuenta: revisalos antes de confirmar. El equipo también verá tus
-              estudios, tu contacto de emergencia y tu barrio.
+              cuenta: revisalos antes de confirmar. Los cambios se guardan en tu
+              cuenta para las próximas inscripciones. El equipo también verá tu
+              barrio.
             </p>
           ) : (
             <p className="muted small">
@@ -183,16 +199,21 @@ export function RegistrationForm({
             </small>
           </label>
           <label>
-            Teléfono <span className="optional">(opcional)</span>
+            Teléfono *
             <input
               name="phone"
               type="tel"
               autoComplete="tel"
+              required
               maxLength={40}
               defaultValue={account?.phone}
               placeholder="Código de área + número"
             />
           </label>
+          <ParticipantFields initial={account ?? undefined} required />
+          {!account && (
+            <PreviousParticipationFields edition={eventEdition(event)} />
+          )}
           {event.questions.map((q) => (
             <label key={q.id}>
               {q.label}
@@ -274,15 +295,6 @@ export function RegistrationForm({
               <input name="website" tabIndex={-1} autoComplete="off" />
             </label>
           </div>
-          {account && (
-            <label className="checkbox-label">
-              <input type="checkbox" name="saveProfile" defaultChecked />
-              <span>
-                Guardar mi nombre, email y teléfono en mi cuenta para próximas
-                inscripciones.
-              </span>
-            </label>
-          )}
           <label className="checkbox-label">
             <input type="checkbox" name="consent" required />
             <span>

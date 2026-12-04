@@ -12,12 +12,16 @@ import {
 import type { Doc, Id } from './_generated/dataModel';
 import { requireAdmin } from './admin';
 import { findProfile, saveProfileFor } from './participants';
-import { cycleOf, overviewFor, placementFor } from './zones';
+import { cycleOf, inscribedEditions, overviewFor, placementFor } from './zones';
 import { registrationFields, attachmentValidator } from './schema';
 import {
+  academicStatusOf,
   eventSummary,
   normalizeEmail,
+  normalizeParticipant,
   validateRegistration,
+  type ParticipantSnapshot,
+  type Profile,
 } from '../src/domain';
 import { validateAttachments } from '../src/attachments';
 import { queueConfirmation, removeConfirmation } from './emails';
@@ -39,8 +43,6 @@ async function record(
   ctx: MutationCtx,
   input: Submission,
   attachments: StoredAttachment[] = [],
-  // Signed-in participants can keep these details for future forms.
-  saveProfile = false,
 ) {
   const event = await validatedEvent(ctx, input);
   // Both submission paths run with the caller's session, if any.
@@ -50,7 +52,9 @@ async function record(
     email: normalizeEmail(input.email),
     phone: input.phone.trim(),
   };
-  if (userId && saveProfile) await saveProfileFor(ctx, userId, details);
+  // Validated with the event; required for every new inscription.
+  const participant = normalizeParticipant(input.participant!);
+  if (userId) await keepRecord(ctx, userId, details, participant);
   const existing =
     (await ctx.db
       .query('registrations')
@@ -80,6 +84,7 @@ async function record(
   const registrationId = await ctx.db.insert('registrations', {
     ...registration,
     ...details,
+    participant,
     status: event.requireApproval ? 'pending' : 'accepted',
     ...(attachments.length ? { attachments } : {}),
     ...(userId ? { userId } : {}),
@@ -91,10 +96,35 @@ async function record(
   await queueConfirmation(ctx, event, (await ctx.db.get(registrationId))!);
   return result;
 }
+// Signed-in participants keep their record for the next forms. A reported
+// earlier edition joins their history unless it already has that edition.
+async function keepRecord(
+  ctx: MutationCtx,
+  userId: Id<'users'>,
+  details: Profile,
+  { previousParticipation, ...participant }: ParticipantSnapshot,
+) {
+  await saveProfileFor(ctx, userId, { ...details, ...participant });
+  if (!previousParticipation || previousParticipation === 'none') return;
+  const taken = await ctx.db
+    .query('pastEditions')
+    .withIndex('by_user', (q) =>
+      q.eq('userId', userId).eq('edition', previousParticipation.edition),
+    )
+    .first();
+  if (
+    !taken &&
+    !(await inscribedEditions(ctx, userId)).includes(
+      previousParticipation.edition,
+    )
+  )
+    await ctx.db.insert('pastEditions', { userId, ...previousParticipation });
+}
 export const submit = mutation({
+  // «saveProfile» comes from forms opened before the participant record,
+  // which now fail with a clear message instead of a validation error.
   args: { ...registrationFields, saveProfile: v.optional(v.boolean()) },
-  handler: (ctx, { saveProfile, ...input }) =>
-    record(ctx, input, [], saveProfile),
+  handler: (ctx, { saveProfile: _saveProfile, ...input }) => record(ctx, input),
 });
 // Used only by the HTTP upload endpoint. Public callers cannot attach storage IDs.
 export const validateSubmission = internalQuery({
@@ -107,9 +137,8 @@ export const submitWithAttachments = internalMutation({
   args: {
     input: inputValidator,
     attachments: v.array(attachmentValidator),
-    saveProfile: v.optional(v.boolean()),
   },
-  handler: async (ctx, { input, attachments, saveProfile }) => {
+  handler: async (ctx, { input, attachments }) => {
     try {
       validateAttachments(attachments);
     } catch (e) {
@@ -125,7 +154,7 @@ export const submitWithAttachments = internalMutation({
       )
         throw new ConvexError('No pudimos verificar el documento adjunto.');
     }
-    return await record(ctx, input, attachments, saveProfile);
+    return await record(ctx, input, attachments);
   },
 });
 export const accept = mutation({
@@ -166,9 +195,14 @@ async function accountSummary(
 ) {
   const profile = await findProfile(ctx, userId);
   return {
-    career: profile?.career,
-    graduated: profile?.graduated,
+    dni: profile?.dni,
+    birthDate: profile?.birthDate,
     emergencyContact: profile?.emergencyContact,
+    dietaryRestriction: profile?.dietaryRestriction,
+    academicStatus: profile ? academicStatusOf(profile) : undefined,
+    career: profile?.career,
+    institution: profile?.institution,
+    referralSource: profile?.referralSource,
     zone: await placementFor(ctx, userId, cycle, edition),
   };
 }

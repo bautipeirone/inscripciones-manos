@@ -28,7 +28,9 @@ import {
   formatSchedule,
   formatDeadline,
   status,
+  academicStatusLabels,
   registrationStatusLabels,
+  type AcademicStatus,
   type Event,
   type EventInput,
   type AccountSummary,
@@ -906,7 +908,7 @@ function RegistrationList({
         'Con cuenta',
         'Otras inscripciones',
         'Carrera',
-        'Ya se recibió',
+        'Estado académico',
         'Contacto de emergencia',
         'Vínculo',
         'Teléfono de emergencia',
@@ -922,11 +924,11 @@ function RegistrationList({
         registrationStatusLabels[r.status ?? 'accepted'],
         r.userId ? 'Sí' : 'No',
         String(r.otherRegistrations),
-        r.account?.career ?? '',
-        r.account?.career ? (r.account.graduated ? 'Sí' : 'No') : '',
-        r.account?.emergencyContact?.name ?? '',
-        r.account?.emergencyContact?.relationship ?? '',
-        r.account?.emergencyContact?.phone ?? '',
+        recordOf(r)?.career ?? '',
+        academicStatusText(recordOf(r)),
+        recordOf(r)?.emergencyContact?.name ?? '',
+        recordOf(r)?.emergencyContact?.relationship ?? '',
+        recordOf(r)?.emergencyContact?.phone ?? '',
         zoneText(r),
         ...event.questions.map((q) => r.answers[q.id] ?? ''),
       ]),
@@ -1075,18 +1077,21 @@ function RegistrationList({
                 ? 'Se inscribió con su cuenta'
                 : 'Se inscribió sin cuenta'}
             </dd>
-            {detail.account && (
+            {recordOf(detail) && (
               <>
                 <dt>Carrera</dt>
                 <dd>
-                  {detail.account.career
-                    ? `${detail.account.career} · ${detail.account.graduated ? 'Ya se recibió' : 'Estudiando'}`
-                    : 'No informada'}
+                  {[
+                    recordOf(detail)!.career,
+                    academicStatusText(recordOf(detail)),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || 'No informada'}
                 </dd>
                 <dt>Contacto de emergencia</dt>
                 <dd>
-                  {detail.account.emergencyContact
-                    ? `${detail.account.emergencyContact.name} (${detail.account.emergencyContact.relationship}) · ${detail.account.emergencyContact.phone}`
+                  {recordOf(detail)!.emergencyContact
+                    ? `${recordOf(detail)!.emergencyContact!.name} (${recordOf(detail)!.emergencyContact!.relationship}) · ${recordOf(detail)!.emergencyContact!.phone}`
                     : 'No informado'}
                 </dd>
               </>
@@ -1432,3 +1437,9 @@ function ZoneAssigner({
     </div>
   );
 }
+
+// The record copied into the inscription or, for older inscriptions made with
+// an account, the one the account has now.
+const recordOf = (r: Registration) => r.participant ?? r.account ?? undefined;
+const academicStatusText = (record?: { academicStatus?: AcademicStatus }) =>
+  record?.academicStatus ? academicStatusLabels[record.academicStatus] : '';

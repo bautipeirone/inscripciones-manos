@@ -3,6 +3,7 @@ import { ArrowRight, CalendarDays, Check, MapPin, Trash2 } from 'lucide-react';
 import { ConvexError } from 'convex/values';
 import { useData } from './data';
 import { PasswordRecovery } from './PasswordRecovery';
+import { ParticipantFields, readParticipantFields } from './ParticipantFields';
 import {
   activityEnd,
   activityKind,
@@ -338,30 +339,20 @@ function InscriptionsTab({ now }: { now: number }) {
   );
 }
 
-const relationships = [
-  'Madre',
-  'Padre',
-  'Hermana',
-  'Hermano',
-  'Pareja',
-  'Amiga',
-  'Amigo',
-  'Tutor o tutora',
-];
 function ProfileForm() {
   const data = useData();
   const account = data.account!;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
-  const [hasCareer, setHasCareer] = useState(!!account.career);
-  const contact = account.emergencyContact;
   return (
     <section className="panel" aria-labelledby="profile-heading">
       <h2 id="profile-heading">Datos personales</h2>
       <p className="profile-help">
-        Completamos los formularios de inscripción con tu nombre, email y
-        teléfono. Solo vos y el Equipo de Inscripciones pueden ver estos datos.
+        Con estos datos completamos tus inscripciones, así no los cargás cada
+        vez. Para inscribirte necesitás tu teléfono, DNI, fecha de nacimiento y
+        contacto de emergencia. Solo vos y el Equipo de Inscripciones pueden ver
+        estos datos.
       </p>
       <form
         onSubmit={async (e) => {
@@ -377,13 +368,7 @@ function ProfileForm() {
               name: text('name'),
               email: text('email'),
               phone: text('phone'),
-              career: text('career'),
-              graduated: form.get('graduated') === 'on',
-              emergencyContact: {
-                name: text('emergencyName'),
-                relationship: text('emergencyRelationship'),
-                phone: text('emergencyPhone'),
-              },
+              ...readParticipantFields(form),
             });
             setSaved(true);
           } catch (err) {
@@ -431,76 +416,7 @@ function ProfileForm() {
             </label>
           </div>
         </fieldset>
-        <fieldset className="form-group">
-          <legend>Estudios</legend>
-          <label>
-            Carrera <span className="optional">(opcional)</span>
-            <input
-              name="career"
-              maxLength={120}
-              defaultValue={account.career}
-              placeholder="Ej. Arquitectura"
-              onChange={(e) => setHasCareer(!!e.target.value.trim())}
-            />
-          </label>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              name="graduated"
-              defaultChecked={account.graduated}
-              disabled={!hasCareer}
-            />
-            <span>
-              Ya me recibí. Dejalo sin marcar si todavía estás estudiando.
-            </span>
-          </label>
-        </fieldset>
-        <fieldset className="form-group">
-          <legend>
-            Contacto de emergencia <span className="optional">(opcional)</span>
-          </legend>
-          <p className="muted small">
-            Si lo completás, indicá nombre, vínculo y teléfono. El equipo lo usa
-            solo ante una emergencia durante las actividades.
-          </p>
-          <label>
-            Nombre del contacto
-            <input
-              name="emergencyName"
-              autoComplete="off"
-              maxLength={120}
-              defaultValue={contact?.name}
-            />
-          </label>
-          <div className="form-row">
-            <label>
-              Vínculo
-              <input
-                name="emergencyRelationship"
-                list="relationships"
-                autoComplete="off"
-                maxLength={60}
-                defaultValue={contact?.relationship}
-                placeholder="Ej. madre, hermano, pareja"
-              />
-            </label>
-            <label>
-              Teléfono del contacto
-              <input
-                name="emergencyPhone"
-                type="tel"
-                autoComplete="off"
-                maxLength={40}
-                defaultValue={contact?.phone}
-              />
-            </label>
-          </div>
-          <datalist id="relationships">
-            {relationships.map((r) => (
-              <option key={r} value={r} />
-            ))}
-          </datalist>
-        </fieldset>
+        <ParticipantFields initial={account} required={false} />
         {error && (
           <p className="error" role="alert">
             {error}

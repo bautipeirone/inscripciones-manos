@@ -10,6 +10,7 @@ import { confirmationTemplate } from '../convex/emailTemplate';
 import { emptyRegistrationEmail } from '../src/registrationEmail';
 import type { EventInput } from '../src/domain';
 
+import { participant } from './fixtures';
 const modules = import.meta.glob('../convex/**/*.ts');
 const date = Date.parse('2026-10-01T12:00:00-03:00');
 const event: EventInput = {
@@ -39,6 +40,7 @@ const details = {
   name: 'Persona de prueba',
   email: 'persona@example.com',
   phone: '351 1234567',
+  participant,
   answers: { experience: 'Primera vez' },
   consent: true,
   website: '',
@@ -266,7 +268,6 @@ describe('inscription confirmation emails', () => {
     await participant.mutation(api.registrations.submit, {
       eventId,
       ...details,
-      saveProfile: true,
     });
     await participant.mutation(api.registrations.submit, {
       eventId,
@@ -274,9 +275,10 @@ describe('inscription confirmation emails', () => {
       email: 'otro@example.com',
     });
 
+    // The account keeps the latest details; the inscription keeps the first.
     expect(await participant.query(api.participants.viewer, {})).toMatchObject({
       accountEmail,
-      email: details.email,
+      email: 'otro@example.com',
     });
     const history = await participant.query(api.participants.history, {});
     expect(history).toHaveLength(1);

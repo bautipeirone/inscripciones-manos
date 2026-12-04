@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { fillRecord } from './record';
 test.beforeEach(async ({ page }) => {
   // Stable clock for seed dates, deadline labels and deterministic forms.
   await page.clock.setFixedTime(new Date('2026-09-26T12:00:00-03:00'));
@@ -26,6 +27,7 @@ test('public site, custom questions, duplicate prevention, admin review and CSV'
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
+  await fillRecord(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })
@@ -40,6 +42,7 @@ test('public site, custom questions, duplicate prevention, admin review and CSV'
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Ya participé antes');
+  await fillRecord(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })
@@ -119,6 +122,7 @@ for (const [scenario, option] of [
     await dialog.getByLabel('Nombre y apellido').fill('Voluntaria de prueba');
     await dialog.getByLabel('Email *').fill('voluntaria@example.com');
     await dialog.getByLabel(label).selectOption({ index: 1 });
+    await fillRecord(dialog);
     await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
     await dialog
       .getByRole('button', { name: 'Confirmar mi inscripción' })
@@ -291,11 +295,13 @@ test('participant accounts prefill inscriptions and keep a personal history', as
   await expect(dialog.getByLabel('Email *')).toHaveValue(
     'participante@example.com',
   );
-  await dialog.getByRole('textbox', { name: 'Teléfono' }).fill('341 555-0000');
+  await dialog
+    .getByRole('textbox', { name: 'Teléfono *', exact: true })
+    .fill('341 555-0000');
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
-  await expect(dialog.getByLabel('Guardar mi nombre')).toBeChecked();
+  await fillRecord(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })
@@ -341,6 +347,7 @@ test('participant accounts prefill inscriptions and keep a personal history', as
   await expect(dialog.getByLabel('Nombre y apellido')).toHaveValue(
     'Participante Actualizada',
   );
+  await fillRecord(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })
@@ -370,7 +377,6 @@ test('participant accounts prefill inscriptions and keep a personal history', as
   await page.goto('/activities/demo-11');
   await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
   await expect(dialog.getByLabel('Nombre y apellido')).toHaveValue('');
-  await expect(dialog.getByLabel('Guardar mi nombre')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -399,6 +405,7 @@ test('manual approval can be configured, requested, filtered and accepted with a
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
+  await fillRecord(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog.getByRole('button', { name: 'Enviar mi solicitud' }).click();
   await expect(
@@ -451,6 +458,7 @@ test('receipts can be attached, retained across reloads, downloaded by admins an
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
+  await fillRecord(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   const receipt = {
     name: 'comprobante.pdf',
@@ -545,6 +553,7 @@ test('document validation keeps the form usable for a corrected upload', async (
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
+  await fillRecord(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   const fileInput = dialog.getByLabel('Documentos (opcional)');
   await fileInput.setInputFiles({
@@ -597,6 +606,7 @@ test('a failed document upload shows an error and can be retried with the same f
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
+  await fillRecord(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog.getByLabel('Documentos (opcional)').setInputFiles({
     name: 'receipt.pdf',
@@ -647,8 +657,8 @@ test('studies, emergency contact and barrio choice reach the team, which confirm
   await expect(inscriptionsTab).toHaveAttribute('aria-selected', 'true');
   await inscriptionsTab.press('ArrowRight');
   await expect(dataTab).toHaveAttribute('aria-selected', 'true');
-  await page.getByLabel('Carrera').fill('Arquitectura');
-  await page.getByLabel('Ya me recibí').check();
+  await page.getByLabel('Carrera o profesión').fill('Arquitectura');
+  await page.getByLabel('Estado académico').selectOption('Recibido/a');
   await page.getByLabel('Nombre del contacto').fill('Marta Pérez');
   await page.getByRole('button', { name: 'Guardar mis datos' }).click();
   await expect(page.getByRole('alert')).toContainText('vínculo');
@@ -692,14 +702,25 @@ test('studies, emergency contact and barrio choice reach the team, which confirm
     barrio.locator('.zone-history li').filter({ hasText: '2019' }),
   ).toContainText('Informada por vos');
   await page.reload();
-  await expect(page.getByLabel('Carrera')).toHaveValue('Arquitectura');
+  await expect(page.getByLabel('Carrera o profesión')).toHaveValue(
+    'Arquitectura',
+  );
   await page.goto('/activities/demo-main');
   await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('El equipo también verá tus estudios');
+  await expect(dialog).toContainText('El equipo también verá tu barrio');
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Ya participé antes');
+  // The emergency contact comes from the account; the rest is still missing.
+  await expect(dialog.getByLabel('Nombre del contacto')).toHaveValue(
+    'Marta Pérez',
+  );
+  await dialog
+    .getByRole('textbox', { name: 'Teléfono *', exact: true })
+    .fill('341 555-0000');
+  await dialog.getByLabel('DNI *').fill('30.123.456');
+  await dialog.getByLabel('Fecha de nacimiento *').fill('2002-07-06');
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })
@@ -719,7 +740,7 @@ test('studies, emergency contact and barrio choice reach the team, which confirm
   await dialog
     .getByRole('button', { name: 'Ver respuestas de Persona Barrio' })
     .click();
-  await expect(dialog).toContainText('Arquitectura · Ya se recibió');
+  await expect(dialog).toContainText('Arquitectura · Recibido/a');
   await expect(dialog).toContainText('Marta Pérez (Madre) · 341 555-0000');
   const zone = dialog.locator('.zone-admin');
   await expect(zone).toContainText('Eligió Barrio Oeste');
