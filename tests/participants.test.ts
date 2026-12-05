@@ -4,7 +4,10 @@ import schema from '../convex/schema';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import {
+  formatDayMonthYear,
+  maskDayMonthYear,
   missingProfileFields,
+  parseDayMonthYear,
   normalizeParticipant,
   validateParticipant,
   type EventInput,
@@ -118,6 +121,29 @@ describe('participant record rules', () => {
       'emergencyContact',
     ]);
     expect(missingProfileFields({ ...contact, ...participant })).toEqual([]);
+  });
+});
+
+describe('birth dates as dd/mm/aaaa', () => {
+  test('are read, shown and masked while typing', () => {
+    expect(parseDayMonthYear(' 06/07/2002 ')).toBe('2002-07-06');
+    expect(parseDayMonthYear('6/7/2002')).toBe('2002-07-06');
+    // Anything else reaches validation unchanged.
+    expect(parseDayMonthYear('2002-07-06')).toBe('2002-07-06');
+    expect(parseDayMonthYear('06-07-2002')).toBe('06-07-2002');
+    expect(formatDayMonthYear('2002-07-06')).toBe('06/07/2002');
+    expect(maskDayMonthYear('0607')).toBe('06/07');
+    expect(maskDayMonthYear('06072002')).toBe('06/07/2002');
+    expect(maskDayMonthYear('06/07/20021')).toBe('06/07/2002');
+  });
+  test('impossible dates are rejected after parsing', () => {
+    expect(() =>
+      validateParticipant(
+        { ...participant, birthDate: parseDayMonthYear('31/02/2002') },
+        2027,
+        now,
+      ),
+    ).toThrow('fecha de nacimiento');
   });
 });
 

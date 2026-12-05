@@ -6,7 +6,7 @@ export async function fillRecord(dialog: Locator) {
     .getByRole('textbox', { name: 'Teléfono *', exact: true })
     .fill('341 555-0000');
   await dialog.getByLabel('DNI *').fill('30123456');
-  await dialog.getByLabel('Fecha de nacimiento *').fill('2002-07-06');
+  await dialog.getByLabel('Fecha de nacimiento *').fill('06/07/2002');
   await dialog.getByLabel('Nombre del contacto').fill('Silvina Pérez');
   await dialog.getByLabel('Vínculo').fill('Madre');
   await dialog.getByLabel('Teléfono del contacto').fill('341 555-1111');

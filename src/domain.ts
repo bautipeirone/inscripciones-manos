@@ -502,3 +502,22 @@ export const eventSummary = ({
   location,
   visible,
 });
+// Dates are asked and shown as dd/mm/aaaa, and stored as YYYY-MM-DD.
+export const formatDayMonthYear = (date: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`
+    : date;
+// Unrecognized text is returned trimmed, so validation reports it.
+export function parseDayMonthYear(text: string) {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+  if (!match) return text.trim();
+  const [, day, month, year] = match;
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+}
+// Adds the slashes while typing, so numeric keyboards are enough.
+export function maskDayMonthYear(text: string) {
+  const digits = text.replace(/\D/g, '').slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)]
+    .filter(Boolean)
+    .join('/');
+}

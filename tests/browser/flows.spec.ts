@@ -347,6 +347,10 @@ test('participant accounts prefill inscriptions and keep a personal history', as
   await expect(dialog.getByLabel('Nombre y apellido')).toHaveValue(
     'Participante Actualizada',
   );
+  // The saved birth date comes back as dd/mm/aaaa.
+  await expect(dialog.getByLabel('Fecha de nacimiento *')).toHaveValue(
+    '06/07/2002',
+  );
   await fillRecord(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
@@ -705,6 +709,11 @@ test('studies, emergency contact and barrio choice reach the team, which confirm
   await expect(page.getByLabel('Carrera o profesión')).toHaveValue(
     'Arquitectura',
   );
+  // Dates are asked and shown as dd/mm/aaaa.
+  await expect(page.getByLabel('Fecha de nacimiento')).toHaveAttribute(
+    'placeholder',
+    'dd/mm/aaaa',
+  );
   await page.goto('/activities/demo-main');
   await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -720,7 +729,10 @@ test('studies, emergency contact and barrio choice reach the team, which confirm
     .getByRole('textbox', { name: 'Teléfono *', exact: true })
     .fill('341 555-0000');
   await dialog.getByLabel('DNI *').fill('30.123.456');
-  await dialog.getByLabel('Fecha de nacimiento *').fill('2002-07-06');
+  // Typing only digits adds the slashes.
+  const birthDate = dialog.getByLabel('Fecha de nacimiento *');
+  await birthDate.pressSequentially('06072002');
+  await expect(birthDate).toHaveValue('06/07/2002');
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })

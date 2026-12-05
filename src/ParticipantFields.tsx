@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import {
   academicStatusLabels,
+  formatDayMonthYear,
+  maskDayMonthYear,
+  parseDayMonthYear,
   referralOptions,
   type AcademicStatus,
   type ParticipantDetails,
@@ -21,8 +24,6 @@ const relationships = [
 ];
 const OTHER = '__other__';
 const optional = <span className="optional">(opcional)</span>;
-const todayInArgentina = () =>
-  new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 // The participant record ("ficha"). In the account every field is optional;
 // an inscription requires the identity and emergency contact.
@@ -63,12 +64,25 @@ export function ParticipantFields({
             Fecha de nacimiento{mark}
             <input
               name="birthDate"
-              type="date"
+              inputMode="numeric"
               autoComplete="bday"
               required={required}
-              min="1900-01-01"
-              max={todayInArgentina()}
-              defaultValue={initial?.birthDate}
+              pattern="\d{1,2}/\d{1,2}/\d{4}"
+              title="Día, mes y año: dd/mm/aaaa"
+              maxLength={10}
+              placeholder="dd/mm/aaaa"
+              defaultValue={
+                initial?.birthDate && formatDayMonthYear(initial.birthDate)
+              }
+              onInput={(e) => {
+                const input = e.currentTarget;
+                // Only typing forward adds slashes; deleting stays free.
+                if (
+                  (e.nativeEvent as InputEvent).inputType?.startsWith('delete')
+                )
+                  return;
+                input.value = maskDayMonthYear(input.value);
+              }}
             />
           </label>
         </div>
@@ -208,7 +222,7 @@ export function readParticipantFields(form: FormData): ParticipantDetails {
   const referral = text('referralChoice');
   return {
     dni: text('dni'),
-    birthDate: text('birthDate'),
+    birthDate: parseDayMonthYear(text('birthDate')),
     emergencyContact: {
       name: text('emergencyName'),
       relationship: text('emergencyRelationship'),
