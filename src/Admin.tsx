@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import {
   ArrowRight,
   CalendarDays,
@@ -871,6 +871,8 @@ function RegistrationList({
   const [deleting, setDeleting] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [zoneFilter, setZoneFilter] = useState(ALL_ZONES);
+  const [grouped, setGrouped] = useState(false);
   const [downloading, setDownloading] = useState(false);
   useEffect(() => {
     let active = true;
@@ -889,12 +891,28 @@ function RegistrationList({
       active = false;
     };
   }, [event._id]);
+  const zones = zoneOptions(rows);
+  // A barrio that disappears (e.g. its last person was reassigned) resets.
+  const zone = zones.some((z) => z.key === zoneFilter) ? zoneFilter : ALL_ZONES;
   const filtered = rows.filter(
     (r) =>
       `${r.name} ${r.email}`.toLowerCase().includes(search.toLowerCase()) &&
-      (statusFilter === 'all' || (r.status ?? 'accepted') === statusFilter),
+      (statusFilter === 'all' || (r.status ?? 'accepted') === statusFilter) &&
+      (zone === ALL_ZONES || zoneKey(r) === zone),
   );
-  const download = () => {
+  // Groups follow the barrio filter's order, so the list reads the same way.
+  const groups = grouped
+    ? zones
+        .map((z) => ({
+          ...z,
+          rows: filtered.filter((r) => zoneKey(r) === z.key),
+        }))
+        .filter((g) => g.rows.length)
+    : [{ key: ALL_ZONES, label: '', rows: filtered }];
+  const visible = groups.flatMap((g) => g.rows);
+  const filtering =
+    !!search.trim() || statusFilter !== 'all' || zone !== ALL_ZONES;
+  const download = (list: Registration[], suffix = '') => {
     const lines = [
       [
         'Nombre',
@@ -913,7 +931,7 @@ function RegistrationList({
         'Barrio',
         ...event.questions.map((q) => q.label),
       ],
-      ...rows.map((r) => [
+      ...list.map((r) => [
         r.name,
         r.email,
         r.phone,
@@ -941,25 +959,70 @@ function RegistrationList({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `inscripciones-${event.date}.csv`;
+    link.download = `inscripciones-${event.date}${suffix}.csv`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  const counts = {
+    pending: rows.filter((r) => r.status === 'pending').length,
+    accepted: rows.filter((r) => (r.status ?? 'accepted') === 'accepted')
+      .length,
+  };
+  const select = (r: Registration) => {
+    setDetail(r);
+    setConfirmDelete(false);
+  };
+  // Up/down moves through the visible rows, like a list of messages.
+  const moveSelection = (e: KeyboardEvent<HTMLTableElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const buttons = Array.from(
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('tbody button'),
+    );
+    const index = buttons.indexOf(e.target as HTMLButtonElement);
+    if (index < 0) return;
+    const next = index + (e.key === 'ArrowDown' ? 1 : -1);
+    if (next < 0 || next >= buttons.length) return;
+    e.preventDefault();
+    buttons[next].focus();
+    select(visible[next]);
+  };
+  // On narrow screens the detail stacks under the table, so bring it into view.
+  useEffect(() => {
+    if (detail && window.matchMedia('(max-width: 1023px)').matches)
+      document
+        .querySelector('.registrations-detail-pane')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [detail?._id]);
   return (
-    <Modal title="Inscripciones" onClose={onClose} wide>
-      <p className="muted">
-        {event.title} · {formatSchedule(event)}
+    <Modal
+      title="Inscripciones"
+      onClose={onClose}
+      className="modal-full registrations-modal"
+    >
+      <p className="muted registrations-event">
+        <strong>{event.title}</strong> · {formatSchedule(event)}
       </p>
       <div className="registrations-toolbar">
-        <label>
+        <label className="registrations-filter">
           Estado de inscripción
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
-            <option value="all">Todas</option>
-            <option value="pending">Pendientes</option>
-            <option value="accepted">Aceptadas</option>
+            <option value="all">Todas ({rows.length})</option>
+            <option value="pending">Pendientes ({counts.pending})</option>
+            <option value="accepted">Aceptadas ({counts.accepted})</option>
+          </select>
+        </label>
+        <label className="registrations-filter">
+          Barrio
+          <select value={zone} onChange={(e) => setZoneFilter(e.target.value)}>
+            <option value={ALL_ZONES}>Todos los barrios</option>
+            {zones.map((z) => (
+              <option key={z.key} value={z.key}>
+                {z.label} ({z.count})
+              </option>
+            ))}
           </select>
         </label>
         <label className="search-field">
@@ -971,13 +1034,44 @@ function RegistrationList({
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
-        <button
-          className="button button-outline button-small"
-          disabled={loading || !rows.length}
-          onClick={download}
-        >
-          <Download size={16} /> Exportar CSV
-        </button>
+        <label className="checkbox-label registrations-group-toggle">
+          <input
+            type="checkbox"
+            checked={grouped}
+            onChange={(e) => setGrouped(e.target.checked)}
+          />
+          Agrupar por barrio
+        </label>
+        {!loading && !!rows.length && (
+          <p className="muted small registrations-count">
+            {filtered.length} de {rows.length} inscripciones
+          </p>
+        )}
+        <div className="registrations-export">
+          {filtering && (
+            <button
+              className="button button-outline button-small"
+              disabled={loading || !filtered.length}
+              title="Exporta solo las inscripciones que coinciden con los filtros, en el orden de la lista."
+              onClick={() =>
+                download(
+                  visible,
+                  exportSuffix(zone, zones, statusFilter, !!search.trim()),
+                )
+              }
+            >
+              <Download size={16} /> Exportar filtradas ({filtered.length})
+            </button>
+          )}
+          <button
+            className="button button-outline button-small"
+            disabled={loading || !rows.length}
+            onClick={() => download(rows)}
+          >
+            <Download size={16} />{' '}
+            {filtering ? 'Exportar todas' : 'Exportar CSV'}
+          </button>
+        </div>
       </div>
       {error && (
         <p className="error" role="alert">
@@ -993,238 +1087,382 @@ function RegistrationList({
           <p>Cuando alguien se sume, vas a encontrar sus datos acá.</p>
         </div>
       ) : (
-        <>
-          <p className="muted small">
-            {filtered.length} de {rows.length} inscripciones · Usá la flecha
-            para ver las respuestas.
-          </p>
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Nombre</th>
-                  <th>Email</th>
-                  <th>Fecha</th>
-                  <th>Estado</th>
-                  <th>Otras inscripciones</th>
-                  <th>Barrio</th>
-                  <th>
-                    <span className="sr-only">Detalle</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((r) => (
-                  <tr key={r._id}>
-                    <td>{r.name}</td>
-                    <td>{r.email}</td>
-                    <td>
-                      {new Date(r._creationTime).toLocaleDateString('es-AR', {
-                        timeZone: 'America/Argentina/Buenos_Aires',
-                      })}
-                    </td>
-                    <td>{registrationStatusLabels[r.status ?? 'accepted']}</td>
-                    <td>{r.otherRegistrations}</td>
-                    <td>{zoneText(r)}</td>
-                    <td>
-                      <button
-                        className="icon-button"
-                        aria-label={`Ver respuestas de ${r.name}`}
-                        onClick={() => {
-                          setDetail(r);
-                          setConfirmDelete(false);
-                        }}
-                      >
-                        <ArrowRight size={17} />
-                      </button>
-                    </td>
+        <div className={`registrations-layout${detail ? ' has-detail' : ''}`}>
+          <div className="registrations-table-pane">
+            {filtered.length === 0 ? (
+              <p className="empty-state">
+                No encontramos inscripciones con esos filtros.
+              </p>
+            ) : (
+              <table className="registrations-table" onKeyDown={moveSelection}>
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Email</th>
+                    <th>Teléfono</th>
+                    <th>Fecha</th>
+                    <th>Estado</th>
+                    <th title="Otras inscripciones">Otras</th>
+                    <th>Barrio</th>
+                    <th>
+                      <span className="sr-only">Detalle</span>
+                    </th>
                   </tr>
+                </thead>
+                {groups.map((group) => (
+                  <tbody key={group.key}>
+                    {grouped && (
+                      <tr className="registrations-group">
+                        <th colSpan={8} scope="rowgroup">
+                          <div>
+                            {group.label}{' '}
+                            <span>
+                              {group.rows.length}{' '}
+                              {group.rows.length === 1
+                                ? 'inscripción'
+                                : 'inscripciones'}
+                              {pendingText(group.rows)}
+                            </span>
+                          </div>
+                        </th>
+                      </tr>
+                    )}
+                    {group.rows.map((r) => (
+                      <tr
+                        key={r._id}
+                        className={detail?._id === r._id ? 'selected' : ''}
+                        aria-current={detail?._id === r._id || undefined}
+                        // The row button keeps keyboard access; the whole row
+                        // is a larger target for the mouse.
+                        onClick={() => select(r)}
+                      >
+                        <td className="registration-name">{r.name}</td>
+                        <td>{r.email}</td>
+                        <td>{r.phone || '—'}</td>
+                        <td>
+                          {new Date(r._creationTime).toLocaleDateString(
+                            'es-AR',
+                            {
+                              timeZone: 'America/Argentina/Buenos_Aires',
+                            },
+                          )}
+                        </td>
+                        <td>
+                          <RegistrationStatus registration={r} />
+                        </td>
+                        <td className="numeric">{r.otherRegistrations}</td>
+                        <td className="registration-zone">
+                          {r.userId &&
+                          r.account?.zone?.status === 'requested' ? (
+                            <>
+                              {r.account.zone.name}
+                              <small> (elegido)</small>
+                            </>
+                          ) : (
+                            zoneText(r)
+                          )}
+                        </td>
+                        <td>
+                          <button
+                            className="icon-button"
+                            aria-label={`Ver respuestas de ${r.name}`}
+                          >
+                            <ArrowRight size={17} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          {filtered.length === 0 && (
-            <p className="empty-state">
-              No encontramos inscripciones con esos filtros.
-            </p>
-          )}
-        </>
-      )}
-      {detail && (
-        <section className="response-detail">
-          <div className="question-header">
-            <h3>{detail.name}</h3>
-            <button
-              className="icon-button"
-              aria-label="Cerrar detalle"
-              onClick={() => setDetail(null)}
-            >
-              <X size={17} />
-            </button>
-          </div>
-          <dl>
-            <dt>Email</dt>
-            <dd>{detail.email}</dd>
-            <dt>Teléfono</dt>
-            <dd>{detail.phone || 'No informado'}</dd>
-            <dt>Estado</dt>
-            <dd>{registrationStatusLabels[detail.status ?? 'accepted']}</dd>
-            <dt>Cuenta de participante</dt>
-            <dd>
-              {detail.userId
-                ? 'Se inscribió con su cuenta'
-                : 'Se inscribió sin cuenta'}
-            </dd>
-            {detail.account && (
-              <>
-                <dt>Carrera</dt>
-                <dd>
-                  {detail.account.career
-                    ? `${detail.account.career} · ${detail.account.graduated ? 'Ya se recibió' : 'Estudiando'}`
-                    : 'No informada'}
-                </dd>
-                <dt>Contacto de emergencia</dt>
-                <dd>
-                  {detail.account.emergencyContact
-                    ? `${detail.account.emergencyContact.name} (${detail.account.emergencyContact.relationship}) · ${detail.account.emergencyContact.phone}`
-                    : 'No informado'}
-                </dd>
-              </>
+              </table>
             )}
-            {event.questions.map((q) => (
-              <div key={q.id}>
-                <dt>{q.label}</dt>
-                <dd>{detail.answers[q.id] || 'Sin respuesta'}</dd>
+          </div>
+          <div className="registrations-detail-pane">
+            {!detail ? (
+              <div className="registrations-detail-empty">
+                <Users />
+                <p>Elegí una inscripción para ver sus respuestas.</p>
               </div>
-            ))}
-          </dl>
-          {data.demo ? (
-            <p className="muted small">La demostración no envía correos.</p>
-          ) : (
-            <ConfirmationEmail
-              key={detail._id}
-              registrationId={detail._id}
-              disabled={deleting}
-            />
-          )}
-          {!!detail.attachments?.length && (
-            <div className="attachment-list">
-              <h4>Documentos adjuntos</h4>
-              <ul>
-                {detail.attachments.map((file, index) => (
-                  <li key={index}>
+            ) : (
+              <section
+                className="response-detail"
+                aria-label={`Inscripción de ${detail.name}`}
+              >
+                <div className="response-detail-header">
+                  <div>
+                    <h3>{detail.name}</h3>
+                    <RegistrationStatus registration={detail} />
+                  </div>
+                  <button
+                    className="icon-button"
+                    aria-label="Cerrar detalle"
+                    onClick={() => setDetail(null)}
+                  >
+                    <X size={17} />
+                  </button>
+                </div>
+                {detail.status === 'pending' && (
+                  <div className="response-detail-pending">
+                    <p>Esta inscripción espera tu aprobación.</p>
                     <button
-                      className="button button-outline button-small"
-                      disabled={downloading || deleting}
+                      className="button button-small"
+                      disabled={accepting || deleting}
                       onClick={async () => {
-                        setDownloading(true);
+                        setAccepting(true);
                         setError('');
                         try {
-                          await data.downloadAttachment(detail, index);
-                        } catch (error) {
-                          setError(errorMessage(error));
+                          await data.acceptRegistration(detail._id);
+                          const updated = {
+                            ...detail,
+                            status: 'accepted' as const,
+                          };
+                          setRows((old) =>
+                            old.map((r) =>
+                              r._id === detail._id ? updated : r,
+                            ),
+                          );
+                          setDetail((current) =>
+                            current?._id === updated._id ? updated : current,
+                          );
+                        } catch (err) {
+                          setError(errorMessage(err));
                         } finally {
-                          setDownloading(false);
+                          setAccepting(false);
                         }
                       }}
                     >
-                      <Download size={16} /> Descargar {file.name}
+                      {accepting ? 'Aceptando…' : 'Aceptar inscripción'}
                     </button>
-                    <small>{(file.size / 1024).toFixed(0)} KB</small>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <PersonPanel
-            key={detail._id}
-            registration={detail}
-            onZoneAssigned={(zone) => {
-              const update = (r: Registration) =>
-                r._id === detail._id && r.account
-                  ? { ...r, account: { ...r.account, zone } }
-                  : r;
-              setRows((old) => old.map(update));
-              setDetail((current) => current && update(current));
-            }}
-          />
-          {detail.status === 'pending' && (
-            <button
-              className="button button-small"
-              disabled={accepting || deleting}
-              onClick={async () => {
-                setAccepting(true);
-                setError('');
-                try {
-                  await data.acceptRegistration(detail._id);
-                  const updated = { ...detail, status: 'accepted' as const };
-                  setRows((old) =>
-                    old.map((r) => (r._id === detail._id ? updated : r)),
-                  );
-                  setDetail((current) =>
-                    current?._id === updated._id ? updated : current,
-                  );
-                } catch (err) {
-                  setError(errorMessage(err));
-                } finally {
-                  setAccepting(false);
-                }
-              }}
-            >
-              {accepting ? 'Aceptando…' : 'Aceptar inscripción'}
-            </button>
-          )}
-          {confirmDelete ? (
-            <div className="notice">
-              <p>
-                ¿Eliminar esta inscripción, sus respuestas y documentos? Se
-                liberará el lugar y esta acción no se puede deshacer.
-              </p>
-              <div className="delete-actions">
-                <button
-                  className="button button-ghost button-small"
-                  disabled={deleting || accepting}
-                  onClick={() => setConfirmDelete(false)}
-                >
-                  Cancelar
-                </button>
-                <button
-                  className="button button-danger button-small"
-                  disabled={deleting || accepting}
-                  onClick={async () => {
-                    setDeleting(true);
-                    setError('');
-                    try {
-                      await data.removeRegistration(detail._id);
-                      setRows((old) => old.filter((r) => r._id !== detail._id));
-                      setDetail(null);
-                      setConfirmDelete(false);
-                    } catch (err) {
-                      setError(errorMessage(err));
-                    } finally {
-                      setDeleting(false);
-                    }
+                  </div>
+                )}
+                <dl className="response-fields">
+                  <div className="response-field-wide">
+                    <dt>Email</dt>
+                    <dd>{detail.email}</dd>
+                  </div>
+                  <div>
+                    <dt>Teléfono</dt>
+                    <dd>{detail.phone || 'No informado'}</dd>
+                  </div>
+                  <div>
+                    <dt>Estado</dt>
+                    <dd>
+                      {registrationStatusLabels[detail.status ?? 'accepted']}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Cuenta de participante</dt>
+                    <dd>
+                      {detail.userId
+                        ? 'Se inscribió con su cuenta'
+                        : 'Se inscribió sin cuenta'}
+                    </dd>
+                  </div>
+                  {detail.account && (
+                    <>
+                      <div>
+                        <dt>Carrera</dt>
+                        <dd>
+                          {detail.account.career
+                            ? `${detail.account.career} · ${detail.account.graduated ? 'Ya se recibió' : 'Estudiando'}`
+                            : 'No informada'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Contacto de emergencia</dt>
+                        <dd>
+                          {detail.account.emergencyContact
+                            ? `${detail.account.emergencyContact.name} (${detail.account.emergencyContact.relationship}) · ${detail.account.emergencyContact.phone}`
+                            : 'No informado'}
+                        </dd>
+                      </div>
+                    </>
+                  )}
+                  {event.questions.map((q) => (
+                    <div key={q.id} className="response-field-wide">
+                      <dt>{q.label}</dt>
+                      <dd>{detail.answers[q.id] || 'Sin respuesta'}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {!!detail.attachments?.length && (
+                  <div className="attachment-list">
+                    <h4>Documentos adjuntos</h4>
+                    <ul>
+                      {detail.attachments.map((file, index) => (
+                        <li key={index}>
+                          <button
+                            className="button button-outline button-small"
+                            disabled={downloading || deleting}
+                            onClick={async () => {
+                              setDownloading(true);
+                              setError('');
+                              try {
+                                await data.downloadAttachment(detail, index);
+                              } catch (error) {
+                                setError(errorMessage(error));
+                              } finally {
+                                setDownloading(false);
+                              }
+                            }}
+                          >
+                            <Download size={16} /> Descargar {file.name}
+                          </button>
+                          <small>{(file.size / 1024).toFixed(0)} KB</small>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <PersonPanel
+                  key={detail._id}
+                  registration={detail}
+                  onZoneAssigned={(zone) => {
+                    const update = (r: Registration) =>
+                      r._id === detail._id && r.account
+                        ? { ...r, account: { ...r.account, zone } }
+                        : r;
+                    setRows((old) => old.map(update));
+                    setDetail((current) => current && update(current));
                   }}
-                >
-                  {deleting ? 'Eliminando…' : 'Eliminar definitivamente'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              className="button button-ghost button-small delete-link"
-              onClick={() => setConfirmDelete(true)}
-            >
-              <Trash2 size={15} />
-              Eliminar inscripción
-            </button>
-          )}
-        </section>
+                />
+                {data.demo ? (
+                  <p className="muted small response-email">
+                    La demostración no envía correos.
+                  </p>
+                ) : (
+                  <div className="response-email">
+                    <ConfirmationEmail
+                      key={detail._id}
+                      registrationId={detail._id}
+                      disabled={deleting}
+                    />
+                  </div>
+                )}
+                {confirmDelete ? (
+                  <div className="notice">
+                    <p>
+                      ¿Eliminar esta inscripción, sus respuestas y documentos?
+                      Se liberará el lugar y esta acción no se puede deshacer.
+                    </p>
+                    <div className="delete-actions">
+                      <button
+                        className="button button-ghost button-small"
+                        disabled={deleting || accepting}
+                        onClick={() => setConfirmDelete(false)}
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        className="button button-danger button-small"
+                        disabled={deleting || accepting}
+                        onClick={async () => {
+                          setDeleting(true);
+                          setError('');
+                          try {
+                            await data.removeRegistration(detail._id);
+                            setRows((old) =>
+                              old.filter((r) => r._id !== detail._id),
+                            );
+                            setDetail(null);
+                            setConfirmDelete(false);
+                          } catch (err) {
+                            setError(errorMessage(err));
+                          } finally {
+                            setDeleting(false);
+                          }
+                        }}
+                      >
+                        {deleting ? 'Eliminando…' : 'Eliminar definitivamente'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    className="button button-ghost button-small delete-link"
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    <Trash2 size={15} />
+                    Eliminar inscripción
+                  </button>
+                )}
+              </section>
+            )}
+          </div>
+        </div>
       )}
     </Modal>
   );
 }
+function RegistrationStatus({ registration }: { registration: Registration }) {
+  const value = registration.status ?? 'accepted';
+  return (
+    <span className={`status status-registration-${value}`}>
+      {registrationStatusLabels[value]}
+    </span>
+  );
+}
 type ZoneSummary = NonNullable<AccountSummary['zone']>;
+const ALL_ZONES = 'all';
+const NO_ACCOUNT = 'no-account';
+const UNASSIGNED = 'unassigned';
+// A chosen barrio and a confirmed one belong to the same group; the row
+// still tells them apart.
+const zoneKey = (r: Registration) =>
+  !r.userId
+    ? NO_ACCOUNT
+    : r.account?.zone
+      ? `zone:${r.account.zone.name}`
+      : UNASSIGNED;
+type ZoneOption = { key: string; label: string; count: number };
+// Barrios present in this list, alphabetically, then the ones without barrio.
+function zoneOptions(rows: Registration[]): ZoneOption[] {
+  const counts = new Map<string, number>();
+  for (const r of rows)
+    counts.set(zoneKey(r), (counts.get(zoneKey(r)) ?? 0) + 1);
+  const named = [...counts.keys()]
+    .filter((key) => key.startsWith('zone:'))
+    .sort((a, b) => a.localeCompare(b, 'es'))
+    .map((key) => ({ key, label: key.slice(5), count: counts.get(key)! }));
+  const rest = [
+    { key: UNASSIGNED, label: 'Sin asignar' },
+    { key: NO_ACCOUNT, label: 'Sin cuenta' },
+  ]
+    .filter((z) => counts.has(z.key))
+    .map((z) => ({ ...z, count: counts.get(z.key)! }));
+  return [...named, ...rest];
+}
+const pendingText = (rows: Registration[]) => {
+  const pending = rows.filter((r) => r.status === 'pending').length;
+  return pending
+    ? ` · ${pending} ${pending === 1 ? 'pendiente' : 'pendientes'}`
+    : '';
+};
+const slug = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+// Names the file after the filters, e.g. inscripciones-2027-01-10-barrio-norte-pendientes.csv.
+function exportSuffix(
+  zone: string,
+  zones: ZoneOption[],
+  status: string,
+  searching: boolean,
+) {
+  const parts = [
+    zones.find((z) => z.key === zone && zone !== ALL_ZONES)?.label,
+    status === 'pending'
+      ? 'pendientes'
+      : status === 'accepted'
+        ? 'aceptadas'
+        : undefined,
+    searching ? 'filtradas' : undefined,
+  ].filter((part): part is string => !!part);
+  return '-' + parts.map(slug).join('-');
+}
 const zoneText = (r: Registration) =>
   !r.userId
     ? 'Sin cuenta'
