@@ -1812,6 +1812,42 @@ tr:last-child td {
   }
 }
 
+/* The admin panel uses more of wide screens than the public site. Phones and
+   tablets keep the layout they already had. */
+.admin-page .container {
+  max-width: 1280px;
+}
+@media (min-width: 768px) {
+  .admin-list-heading .search-field {
+    width: 300px;
+  }
+  .admin-list-heading .search-field input {
+    width: 100%;
+  }
+  .inventory-heading-actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+}
+/* Two cards per row: the details on top and the actions in a row at the
+   bottom, so titles and dates keep their room. */
+@media (min-width: 1100px) {
+  .admin-event-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-event-list > .empty-state {
+    grid-column: 1 / -1;
+  }
+  .admin-event-list .admin-event {
+    align-content: space-between;
+  }
+  .admin-event-list .admin-event-info {
+    flex-basis: 100%;
+  }
+  .admin-event-list .admin-event-info + * {
+    margin-right: auto;
+  }
+}
 .admin-tabs {
   margin-bottom: 28px;
   border-bottom: 1px solid var(--line);
