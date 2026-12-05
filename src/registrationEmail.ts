@@ -2,7 +2,7 @@ import { FIRST_EDITION } from './zones';
 import { normalizeEmail, type EventInput } from './domain';
 
 export const registrationEmailLabels = {
-  monthly: 'Visita diagnóstica',
+  monthly: 'Visita diagnóstico',
   main: 'Manos a la Obra',
 };
 

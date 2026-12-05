@@ -150,6 +150,10 @@ export default defineSchema({
   ),
   confirmationEmails: defineTable({
     registrationId: v.id('registrations'),
+    // `received` acknowledges an inscription that waits for approval and
+    // `confirmation` carries the form details once it is accepted. Absent on
+    // emails queued before approval emails were split.
+    kind: v.optional(v.union(v.literal('received'), v.literal('confirmation'))),
     to: v.string(),
     subject: v.string(),
     html: v.string(),

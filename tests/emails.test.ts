@@ -9,6 +9,7 @@ import { api, components, internal } from '../convex/_generated/api';
 import { confirmationTemplate } from '../convex/emailTemplate';
 import { emptyRegistrationEmail } from '../src/registrationEmail';
 import type { EventInput } from '../src/domain';
+import type { Id } from '../convex/_generated/dataModel';
 
 import { participant } from './fixtures';
 const modules = import.meta.glob('../convex/**/*.ts');
@@ -66,6 +67,16 @@ async function setup(change: Partial<EventInput> = {}) {
   const outbox = () =>
     t.run((ctx) => ctx.db.query('confirmationEmails').collect());
   return { t, admin, eventId, submit, outbox };
+}
+
+type Admin = Awaited<ReturnType<typeof setup>>['admin'];
+// Status of the first (and in most tests only) email of an inscription.
+async function emailStatus(
+  admin: Admin,
+  args: { registrationId: Id<'registrations'> },
+) {
+  const [status] = await admin.query(api.emails.status, args);
+  return status;
 }
 
 beforeEach(() => {
@@ -129,16 +140,14 @@ describe('inscription confirmation emails', () => {
     ]);
     expect(new Headers(options?.headers).get('Idempotency-Key')).toBeTruthy();
     expect(
-      await admin.query(api.emails.status, {
+      await emailStatus(admin, {
         registrationId: email.registrationId,
       }),
     ).toMatchObject({ state: 'sent', attempts: 1, canRetry: false });
     await t.mutation(internal.emails.enqueue, { id: email._id });
     expect(fetch).toHaveBeenCalledTimes(1);
     await expect(
-      admin.mutation(api.emails.retry, {
-        registrationId: email.registrationId,
-      }),
+      admin.mutation(api.emails.retry, { id: email._id }),
     ).rejects.toThrow('riesgo de duplicar');
   });
 
@@ -184,7 +193,7 @@ describe('inscription confirmation emails', () => {
     expect(first.text).toContain('Alias: visitas.test');
     expect(first.text).not.toContain('Alias: anterior.test');
     expect(first.text).not.toContain('Alias: encuentro.test');
-    expect(first.html).toContain('Visita diagnóstica · Edición 2027');
+    expect(first.html).toContain('Visita diagnóstico · Edición 2027');
     expect(first.html).toContain('Ana &lt;Barrio Norte&gt;');
     expect(first.html).toContain('href="https://wa.me/5493415550100"');
 
@@ -217,13 +226,21 @@ describe('inscription confirmation emails', () => {
     const [original, later, pending] = await outbox();
     expect(original).toEqual(first);
     expect(later.text).toContain('Alias: visitas.nuevo');
+    expect(pending.kind).toBe('received');
     expect(pending.html).toContain('Manos a la Obra · Edición 2027');
-    expect(pending.text).toContain('Alias: encuentro.test');
-    expect(pending.html).toContain('Primera cuota: $5000<br>Vence el 28/12');
-    expect(pending.text).toContain(
-      'Esperá a que el equipo confirme tu participación antes de hacer el pago.',
-    );
-    expect(pending.html).toContain('href="mailto:equipo@example.com"');
+    expect(pending.text).not.toContain('Alias');
+    expect(pending.text).not.toContain('Contactos del equipo');
+    await admin.mutation(api.registrations.accept, {
+      id: pending.registrationId,
+    });
+    const accepted = (await outbox())[3];
+    expect(accepted).toMatchObject({
+      kind: 'confirmation',
+      registrationId: pending.registrationId,
+    });
+    expect(accepted.text).toContain('Alias: encuentro.test');
+    expect(accepted.html).toContain('Primera cuota: $5000<br>Vence el 28/12');
+    expect(accepted.html).toContain('href="mailto:equipo@example.com"');
     expect(await admin.query(api.emails.listSettings, {})).toHaveLength(3);
   });
 
@@ -296,29 +313,96 @@ describe('inscription confirmation emails', () => {
     ]);
   });
 
-  test('pending wording and event details are captured before subsequent edits or approval', async () => {
+  test('approval-required inscriptions get a short notice and the form email once accepted', async () => {
     const { t, admin, eventId, submit, outbox } = await setup({
       requireApproval: true,
     });
+    await admin.mutation(api.emails.saveSettings, {
+      settings: {
+        ...emptyRegistrationEmail,
+        edition: 2027,
+        kind: 'monthly',
+        payment: { ...emptyRegistrationEmail.payment, alias: 'visitas.test' },
+      },
+    });
     await submit();
-    const [email] = await outbox();
-    expect(email.subject).toContain('Inscripción recibida');
-    expect(email.text).toContain('pendiente de aprobación');
-    expect(email.text).toContain('todavía no está confirmada');
+    const [received] = await outbox();
+    expect(received).toMatchObject({ kind: 'received', state: 'pending' });
+    expect(received.subject).toBe(`Inscripción recibida · ${event.title}`);
+    expect(received.text).toContain('tiene que aceptarla');
+    expect(received.text).toContain('Pendiente de aprobación');
+    expect(received.text).toContain(received.registrationId);
+    expect(received.text).not.toContain('Alias');
+    expect(received.text).not.toContain('Experiencia');
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers());
+    expect(fetch).toHaveBeenCalledTimes(1);
+
     await admin.mutation(api.events.save, {
       id: eventId,
-      event: { ...event, title: 'Nuevo título', location: 'Otro lugar' },
+      event: {
+        ...event,
+        requireApproval: true,
+        title: 'Nuevo título',
+        location: 'Otro lugar',
+      },
     });
     await admin.mutation(api.registrations.accept, {
-      id: email.registrationId,
+      id: received.registrationId,
     });
-    expect(await outbox()).toEqual([email]);
-    await t.mutation(internal.emails.enqueue, { id: email._id });
-    const queued = await t.query(components.resend.lib.get, {
-      emailId: (await outbox())[0].componentEmailId!,
+    await admin.mutation(api.registrations.accept, {
+      id: received.registrationId,
     });
-    expect(queued?.text).toBe(email.text);
-    expect(await outbox()).toHaveLength(1);
+    const emails = await outbox();
+    expect(emails).toHaveLength(2);
+    const accepted = emails[1];
+    expect(accepted).toMatchObject({
+      kind: 'confirmation',
+      registrationId: received.registrationId,
+      to: details.email,
+    });
+    expect(accepted.subject).toBe('Inscripción confirmada · Nuevo título');
+    expect(accepted.text).toContain('aceptó tu inscripción');
+    expect(accepted.text).toContain('Otro lugar');
+    expect(accepted.text).toContain('Experiencia: Primera vez');
+    expect(accepted.text).toContain('Alias: visitas.test');
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers());
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(
+      await admin.query(api.emails.status, {
+        registrationId: received.registrationId,
+      }),
+    ).toMatchObject([
+      { kind: 'received', state: 'sent' },
+      { kind: 'confirmation', state: 'sent' },
+    ]);
+  });
+
+  test('accepting a pending inscription from before the split still sends the form email once', async () => {
+    const { t, admin, eventId, outbox } = await setup({
+      requireApproval: true,
+    });
+    const registrationId = await t.run(async (ctx) => {
+      const { website: _website, ...registration } = details;
+      const id = await ctx.db.insert('registrations', {
+        eventId,
+        ...registration,
+        status: 'pending',
+      });
+      await ctx.db.insert('confirmationEmails', {
+        registrationId: id,
+        to: details.email,
+        subject: 'Inscripción recibida',
+        html: '',
+        text: '',
+        state: 'queued',
+        attempts: 1,
+      });
+      return id;
+    });
+    await admin.mutation(api.registrations.accept, { id: registrationId });
+    const emails = await outbox();
+    expect(emails).toHaveLength(2);
+    expect(emails[1]).toMatchObject({ kind: 'confirmation', registrationId });
   });
 
   test.each([{ visible: false }, { accepting: false }, { deadline: date }])(
@@ -353,7 +437,7 @@ describe('inscription confirmation emails', () => {
   });
 
   test('HTTP inscriptions with documents use the same queue and deduplication', async () => {
-    const { t, eventId, outbox } = await setup({ requireApproval: true });
+    const { t, eventId, outbox } = await setup();
     for (let attempt = 0; attempt < 2; attempt++) {
       const body = new FormData();
       body.set('registration', JSON.stringify({ eventId, ...details }));
@@ -384,7 +468,7 @@ describe('inscription confirmation emails', () => {
       await t.run((ctx) => ctx.db.get(email.registrationId)),
     ).not.toBeNull();
     expect(
-      await admin.query(api.emails.status, {
+      await emailStatus(admin, {
         registrationId: email.registrationId,
       }),
     ).toMatchObject({
@@ -394,18 +478,14 @@ describe('inscription confirmation emails', () => {
     });
     vi.stubEnv('RESEND_API_KEY', 're_fixed');
     await Promise.all([
-      admin.mutation(api.emails.retry, {
-        registrationId: email.registrationId,
-      }),
-      admin.mutation(api.emails.retry, {
-        registrationId: email.registrationId,
-      }),
+      admin.mutation(api.emails.retry, { id: email._id }),
+      admin.mutation(api.emails.retry, { id: email._id }),
     ]);
     await t.finishAllScheduledFunctions(() => vi.runAllTimers());
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(await outbox()).toHaveLength(1);
     expect(
-      await admin.query(api.emails.status, {
+      await emailStatus(admin, {
         registrationId: email.registrationId,
       }),
     ).toMatchObject({ state: 'sent', attempts: 2, canRetry: false });
@@ -418,7 +498,7 @@ describe('inscription confirmation emails', () => {
     await t.finishAllScheduledFunctions(() => vi.runAllTimers());
     const [email] = await outbox();
     expect(
-      await admin.query(api.emails.status, {
+      await emailStatus(admin, {
         registrationId: email.registrationId,
       }),
     ).toMatchObject({
@@ -446,7 +526,7 @@ describe('inscription confirmation emails', () => {
       );
     expect(keys[0]).toBe(keys[1]);
     expect(
-      await admin.query(api.emails.status, {
+      await emailStatus(admin, {
         registrationId: email.registrationId,
       }),
     ).toMatchObject({ state: 'sent', canRetry: false });
@@ -461,7 +541,7 @@ describe('inscription confirmation emails', () => {
     await t.finishAllScheduledFunctions(() => vi.runAllTimers());
     const [email] = await outbox();
     expect(
-      await admin.query(api.emails.status, {
+      await emailStatus(admin, {
         registrationId: email.registrationId,
       }),
     ).toMatchObject({
@@ -472,16 +552,14 @@ describe('inscription confirmation emails', () => {
     expect(
       await t.run((ctx) => ctx.db.get(email.registrationId)),
     ).not.toBeNull();
-    await admin.mutation(api.emails.retry, {
-      registrationId: email.registrationId,
-    });
+    await admin.mutation(api.emails.retry, { id: email._id });
     await t.finishAllScheduledFunctions(() => vi.runAllTimers());
     expect(fetch).toHaveBeenCalledTimes(2);
     expect((await outbox())[0].componentEmailId).not.toBe(
       email.componentEmailId,
     );
     expect(
-      await admin.query(api.emails.status, {
+      await emailStatus(admin, {
         registrationId: email.registrationId,
       }),
     ).toMatchObject({ state: 'sent', canRetry: false });
@@ -495,14 +573,12 @@ describe('inscription confirmation emails', () => {
     const [email] = await outbox();
     expect(fetch).toHaveBeenCalledTimes(5);
     expect(
-      await admin.query(api.emails.status, {
+      await emailStatus(admin, {
         registrationId: email.registrationId,
       }),
     ).toMatchObject({ state: 'failed', canRetry: false });
     await expect(
-      admin.mutation(api.emails.retry, {
-        registrationId: email.registrationId,
-      }),
+      admin.mutation(api.emails.retry, { id: email._id }),
     ).rejects.toThrow('riesgo de duplicar');
   });
 
@@ -523,9 +599,7 @@ describe('inscription confirmation emails', () => {
         }),
       ).rejects.toThrow('Acceso no autorizado');
       await expect(
-        caller.mutation(api.emails.retry, {
-          registrationId: email.registrationId,
-        }),
+        caller.mutation(api.emails.retry, { id: email._id }),
       ).rejects.toThrow('Acceso no autorizado');
     }
   });
@@ -569,7 +643,9 @@ describe('inscription confirmation emails', () => {
     });
     await submit();
     expect(await outbox()).toEqual([]);
-    expect(await admin.query(api.emails.status, { registrationId })).toBeNull();
+    expect(await admin.query(api.emails.status, { registrationId })).toEqual(
+      [],
+    );
   });
 
   test('only signed webhooks can update delivery status and duplicates are harmless', async () => {
@@ -609,7 +685,7 @@ describe('inscription confirmation emails', () => {
           .status,
       ).toBe(201);
     expect(
-      await admin.query(api.emails.status, {
+      await emailStatus(admin, {
         registrationId: email.registrationId,
       }),
     ).toMatchObject({ state: 'delivered', canRetry: false });

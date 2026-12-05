@@ -1,4 +1,4 @@
-# Funcionalidades
+****# Funcionalidades
 
 ## Recuperar la contraseña
 
@@ -10,7 +10,7 @@ La recuperación usa la misma configuración de Resend que los [correos de inscr
 
 Cada ciclo de ediciones (por ejemplo, 2025–2027) trabaja en un grupo de barrios. La plataforma lo modela así:
 
-- **Edición**: lleva el año del Manos a la Obra de enero. Las visitas diagnósticas de agosto a diciembre preparan el enero siguiente, así que pertenecen a la edición siguiente (las visitas de octubre de 2026 son de la edición 2027). La regla está en `editionOf` (`src/zones.ts`).
+- **Edición**: lleva el año del Manos a la Obra de enero. Las visitas diagnóstico de agosto a diciembre preparan el enero siguiente, así que pertenecen a la edición siguiente (las visitas de octubre de 2026 son de la edición 2027). La regla está en `editionOf` (`src/zones.ts`).
 - **Ciclo**: un rango de ediciones con su propio grupo de barrios. No está fijo en tres años ni en tres barrios.
 - **Asignación**: el barrio de una persona en un ciclo, desde una edición en adelante. La persona puede elegir un barrio la primera vez en el ciclo; queda **pendiente** hasta que el equipo la confirma o asigna otro. Si no elige, el equipo le asigna uno. Después de la confirmación sigue en el mismo barrio durante todo el ciclo, aunque no participe un año.
 - **Cambios**: el equipo puede mover a alguien desde una edición; las ediciones anteriores conservan el barrio al que fue.
@@ -28,16 +28,16 @@ Usá `--prod` para producción y reemplazá los nombres por los barrios reales. 
 
 En **Mi cuenta → Mis datos → Barrio**, elegí **Agregar una edición anterior**. El selector muestra los barrios registrados para ese año agrupados por su ciclo. **Otro barrio** permite cargar un nombre que no figure en el catálogo.
 
-| Ciclo | Barrios |
-| --- | --- |
-| 2011–2013 | La Ribera, Villa Gobernador Gálvez |
-| 2013–2015 | Carmen del Sauce |
-| 2014–2016 | 9 de Julio, Villa Constitución |
-| 2016–2018 | La Costa, Fighiera |
-| 2017–2018 | Unión, Villa Constitución |
+| Ciclo     | Barrios                                                                                                    |
+| --------- | ---------------------------------------------------------------------------------------------------------- |
+| 2011–2013 | La Ribera, Villa Gobernador Gálvez                                                                         |
+| 2013–2015 | Carmen del Sauce                                                                                           |
+| 2014–2016 | 9 de Julio, Villa Constitución                                                                             |
+| 2016–2018 | La Costa, Fighiera                                                                                         |
+| 2017–2018 | Unión, Villa Constitución                                                                                  |
 | 2019–2022 | Camino Muerto y Espinillo, Granadero Baigorria. Batallán, Capitán Bermúdez. Granaderos, Fray Luis Beltrán. |
-| 2023–2025 | San José, La Usina y 2 de Abril, Cañada de Gómez |
-| 2026–2028 | Tablada, Tío Rolo y Triángulo, Rosario |
+| 2023–2025 | San José, La Usina y 2 de Abril, Cañada de Gómez                                                           |
+| 2026–2028 | Tablada, Tío Rolo y Triángulo, Rosario                                                                     |
 
 Los rangos del catálogo pueden superponerse porque hubo ciclos que avanzaron en paralelo. Las fichas rosarinas confirman el inicio en 2026 y la continuidad en 2027. El cierre en 2028 corresponde al ciclo configurado en desarrollo. [Índice de barrios del sitio anterior](https://www.morosario.com.ar/index.php?action=portal/showSection&id_section=143&mnuId_parent=2) · [Ficha de Tablada](https://www.morosario.com.ar/contenidos/2025/09/23/Editorial_2947.php).
 
@@ -115,13 +115,13 @@ Desplegá el backend antes del frontend. Los campos nuevos de configuración y e
 
 ## Enviar correos de inscripción
 
-El correo se programa al guardar una inscripción nueva a una actividad, con o sin cuenta y con o sin documentos. Incluye los datos de la actividad y de la inscripción. Si se requiere aprobación manual, confirma la recepción de la solicitud e indica que queda pendiente. Crear una cuenta no genera un correo de bienvenida ni de verificación.
+El correo se programa al guardar una inscripción nueva a una actividad, con o sin cuenta y con o sin documentos. Incluye los datos de la actividad y de la inscripción. Si la actividad requiere aprobación manual, al inscribirse llega solo un aviso breve de que la inscripción se recibió y debe ser aceptada; el correo completo, con los datos del formulario, el pago y los contactos, se envía cuando un administrador acepta la inscripción y usa los datos de la actividad y la configuración vigentes en ese momento. Crear una cuenta no genera un correo de bienvenida ni de verificación.
 
 ### Editar pagos y contactos
 
-En **Administración → Correos**, elegí la edición y el tipo de actividad. Las visitas de agosto a diciembre usan la edición del Manos a la Obra del enero siguiente. Cada tipo tiene su propia configuración de importes, cuotas, fechas, cuenta bancaria, envío de comprobantes y contactos por WhatsApp o email. Si los campos de pago están vacíos, el correo omite esa sección. Si la inscripción queda pendiente, el correo indica que hay que esperar la confirmación antes de pagar.
+En **Administración → Correos**, elegí la edición y el tipo de actividad. Las visitas de agosto a diciembre usan la edición del Manos a la Obra del enero siguiente. Cada tipo tiene su propia configuración de importes, cuotas, fechas, cuenta bancaria, envío de comprobantes y contactos por WhatsApp o email. Si los campos de pago están vacíos, el correo omite esa sección. El aviso de inscripción recibida no incluye pago ni contactos.
 
-La **Vista previa** muestra la plantilla con los cambios que estés editando. Podés elegir una actividad y probar el estado aceptado o pendiente. Al guardar, la configuración se aplica a las nuevas inscripciones del tipo y la edición seleccionados. Los correos ya encolados conservan los datos que tenían al registrarse.
+La **Vista previa** muestra la plantilla con los cambios que estés editando. Podés elegir una actividad y ver el correo de inscripción aceptada o el aviso de inscripción recibida. Al guardar, la configuración se aplica a los correos que se encolen desde entonces para el tipo y la edición seleccionados, incluidas las inscripciones pendientes que se acepten después. Los correos ya encolados conservan los datos que tenían al registrarse.
 
 ### Configurar el envío
 
@@ -143,7 +143,7 @@ Desplegá el backend antes del frontend. En Resend, suscribí el webhook a los e
 
 Enviá una inscripción nueva a una actividad de prueba. Con el modo de prueba activo, usá `delivered@resend.dev` como email de la inscripción. Con el envío real habilitado, usá una dirección que controles. En **Ver inscripciones → Ver respuestas → Correo de inscripción**, el webhook actualiza el estado a **Entregado** cuando Resend confirma la entrega. En **Convex → Data → resend**, las tablas `emails` y `deliveryEvents` muestran el estado y los eventos del proveedor. La demostración local no envía correos.
 
-Un fallo de correo conserva la inscripción y el cupo. La cola reintenta fallos transitorios. El administrador puede elegir **Reintentar correo** cuando se conoce que el envío no se realizó. Los reintentos conservan el contenido original y enviar de nuevo el formulario para la misma actividad y email no genera otro correo. Las inscripciones anteriores al despliegue no se envían retroactivamente y la aprobación posterior no genera otro correo.
+Un fallo de correo conserva la inscripción y el cupo. La cola reintenta fallos transitorios. El administrador puede elegir **Reintentar correo** cuando se conoce que el envío no se realizó. Los reintentos conservan el contenido original y enviar de nuevo el formulario para la misma actividad y email no genera otro correo. Las inscripciones anteriores al despliegue no se envían retroactivamente. Aceptar una inscripción pendiente envía el correo completo una sola vez; en **Correo de inscripción** se ven por separado el aviso de recepción y el correo de aceptación, cada uno con su estado y reintento.
 
 ## Adjuntar documentos
 

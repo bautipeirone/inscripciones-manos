@@ -118,7 +118,7 @@ function Home({
         Bienvenido a la plataforma de inscripciones del{' '}
         <strong>Proyecto Manos a la Obra</strong> de la Pastoral Universitaria
         de Rosario. Desde acá podés inscribirte a las próximas visitas
-        diagnósticas y al Manos a la Obra.
+        diagnóstico y al Manos a la Obra.
       </p>
       <section
         className="activities-section"
@@ -134,7 +134,7 @@ function Home({
             >
               {[
                 ['all', 'Todas'],
-                ['monthly', 'Visitas diagnósticas'],
+                ['monthly', 'Visitas diagnóstico'],
                 ['main', 'Manos a la Obra'],
                 ['open', 'Inscripción abierta'],
               ].map(([id, label]) => (

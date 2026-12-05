@@ -478,7 +478,7 @@ export const activityUrl = (event: Pick<Event, '_id'>) =>
 export const activityKind = (event: Pick<Event, 'kind' | 'date'>) =>
   event.kind === 'main'
     ? `Manos a la Obra ${event.date.slice(0, 4)}`
-    : 'Visita diagnóstica';
+    : 'Visita diagnóstico';
 // Activities without a schedule end with their (Argentine) date.
 export const activityEnd = (event: Pick<Event, 'date' | 'endAt'>) =>
   event.endAt ?? Date.parse(event.date + 'T23:59:59-03:00');

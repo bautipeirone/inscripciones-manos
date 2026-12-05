@@ -386,7 +386,7 @@ function seedEvents(): Event[] {
     const date = `${year}-${String(month).padStart(2, '0')}-24`;
     return {
       _id: `demo-${month}`,
-      title: `Visita diagnóstica #${i + 1}`,
+      title: `Visita diagnóstico #${i + 1}`,
       description:
         'Jornada de encuentro con los vecinos para construir vínculos y relevar las problemáticas y necesidades del barrio.',
       kind: 'monthly',
@@ -412,7 +412,7 @@ function seedEvents(): Event[] {
       _id: 'demo-main',
       title: `Manos a la Obra ${year + 1}`,
       description:
-        'Actividad de enero del Proyecto Manos a la Obra para compartir con la comunidad y llevar adelante el trabajo preparado durante las visitas diagnósticas.',
+        'Actividad de enero del Proyecto Manos a la Obra para compartir con la comunidad y llevar adelante el trabajo preparado durante las visitas diagnóstico.',
       kind: 'main',
       date: `${year + 1}-01-10`,
       startAt: Date.parse(`${year + 1}-01-10T08:00:00-03:00`),

@@ -1023,12 +1023,283 @@ th {
 tr:last-child td {
   border-bottom: 0;
 }
-.response-detail {
-  margin-top: 24px;
-  padding: 20px;
+/* Inscriptions: a near full-screen view with the list on the left and the
+   selected person on the right, each scrolling on its own. */
+.modal-full {
+  max-width: 1600px;
+  height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 32px);
+}
+.modal-full .modal-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.modal-full .modal-header {
+  margin-bottom: 4px;
+}
+.registrations-event strong {
+  color: #374151;
+  font-weight: 600;
+}
+.registrations-modal .registrations-toolbar {
+  justify-content: flex-start;
+  align-items: flex-end;
+  margin-block: 16px;
+}
+.registrations-filter {
+  margin: 0;
+  font-size: 12px;
+}
+.registrations-filter select {
+  min-width: 180px;
+}
+.registrations-modal .search-field {
+  flex: 1;
+  max-width: 420px;
+}
+.registrations-modal .search-field input {
+  width: 100%;
+}
+.registrations-modal .registrations-toolbar {
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+.registrations-filter select {
+  max-width: 240px;
+}
+.registrations-group-toggle {
+  align-items: center;
+  margin: 0 0 9px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.registrations-count {
+  margin-left: auto;
+  margin-bottom: 9px;
+  white-space: nowrap;
+}
+.registrations-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.registrations-group th {
+  padding: 16px 12px 8px;
+  background: #fff;
+  color: #111827;
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  border-bottom: 2px solid var(--brand);
+}
+/* The label stays in view when the table scrolls sideways on phones. */
+.registrations-group th > div {
+  position: sticky;
+  left: 12px;
+  display: inline-block;
+}
+.registrations-group th span {
+  margin-left: 10px;
+  color: var(--muted);
+  font-family: 'Open Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+}
+.registrations-table tbody + tbody .registrations-group th {
+  border-top: 1px solid var(--line);
+}
+.registrations-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+  gap: 20px;
+  flex: 1;
+  min-height: 0;
+}
+.registrations-table-pane,
+.registrations-detail-pane {
+  min-height: 0;
+  overflow: auto;
   border: 1px solid var(--line);
   border-radius: 8px;
+}
+.registrations-table-pane .empty-state {
+  border: 0;
+}
+.registrations-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-shadow: inset 0 -1px 0 var(--line);
+  white-space: nowrap;
+}
+.registrations-table th,
+.registrations-table td {
+  padding: 8px 12px;
+}
+.registrations-table td {
+  white-space: nowrap;
+}
+.registrations-table td:last-child {
+  width: 1%;
+  padding-block: 2px;
+}
+.registrations-table td.registration-zone {
+  min-width: 110px;
+  white-space: normal;
+}
+.registration-zone small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.registrations-table .numeric {
+  text-align: right;
+}
+.registrations-table th:nth-child(6) {
+  text-align: right;
+}
+.registration-name {
+  font-weight: 600;
+}
+.registrations-table tbody tr {
+  cursor: pointer;
+}
+.registrations-table tbody tr:hover {
   background: #f9fafb;
+}
+.registrations-table tbody tr.selected {
+  background: var(--brand-light);
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+.status-registration-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+.status-registration-accepted {
+  background: #dcfce7;
+  color: #166534;
+}
+.registrations-detail-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  padding: 32px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+  background: #f9fafb;
+}
+.registrations-detail-empty svg {
+  width: 28px;
+  height: 28px;
+}
+.response-detail {
+  padding: 20px;
+  background: #fff;
+}
+.response-detail-header {
+  position: sticky;
+  top: -20px;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin: -20px -20px 0;
+  padding: 20px 20px 12px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.response-detail-header h3 {
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.response-detail-pending {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #854d0e;
+  font-size: 13px;
+}
+.response-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.response-field-wide {
+  grid-column: 1 / -1;
+}
+.response-email {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1499px) {
+  .registrations-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 380px);
+  }
+}
+@media (max-width: 1023px) {
+  .modal-full {
+    height: auto;
+  }
+  .modal-full .modal-inner {
+    height: auto;
+  }
+  .registrations-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .registrations-table-pane {
+    max-height: 60dvh;
+  }
+  .registrations-detail-pane {
+    overflow: visible;
+    scroll-margin-top: 16px;
+  }
+  .registrations-layout:not(.has-detail) .registrations-detail-pane {
+    display: none;
+  }
+  .response-detail-header {
+    position: static;
+  }
+}
+@media (max-width: 639px) {
+  .modal-full {
+    width: 100%;
+    max-width: none;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+  .registrations-modal .registrations-toolbar {
+    align-items: stretch;
+  }
+  .registrations-modal .search-field {
+    max-width: none;
+  }
+  .registrations-count {
+    margin: 0;
+  }
+  .registrations-filter select {
+    max-width: none;
+  }
+  .registrations-export .button {
+    flex: 1;
+  }
+  .response-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .delete-actions {
   display: flex;
@@ -1546,6 +1817,42 @@ tr:last-child td {
   }
 }
 
+/* The admin panel uses more of wide screens than the public site. Phones and
+   tablets keep the layout they already had. */
+.admin-page .container {
+  max-width: 1280px;
+}
+@media (min-width: 768px) {
+  .admin-list-heading .search-field {
+    width: 300px;
+  }
+  .admin-list-heading .search-field input {
+    width: 100%;
+  }
+  .inventory-heading-actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+}
+/* Two cards per row: the details on top and the actions in a row at the
+   bottom, so titles and dates keep their room. */
+@media (min-width: 1100px) {
+  .admin-event-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-event-list > .empty-state {
+    grid-column: 1 / -1;
+  }
+  .admin-event-list .admin-event {
+    align-content: space-between;
+  }
+  .admin-event-list .admin-event-info {
+    flex-basis: 100%;
+  }
+  .admin-event-list .admin-event-info + * {
+    margin-right: auto;
+  }
+}
 .admin-tabs {
   margin-bottom: 28px;
   border-bottom: 1px solid var(--line);

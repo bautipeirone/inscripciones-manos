@@ -1,6 +1,6 @@
 # Proyecto Manos a la Obra · Plataforma de Inscripciones
 
-Sitio en español para **visitas diagnósticas de agosto a diciembre** y el **Manos a la Obra de enero**. El frontend adapta la identidad y las páginas de la versión anterior en `~/manos`: logo, paleta amarilla, tipografías, encabezado institucional, lista de actividades y página de detalle. React + TypeScript + Vite, con base de datos y autenticación en Convex. Preparado para alojar el frontend estático en Cloudflare Pages.
+Sitio en español para **visitas diagnóstico de agosto a diciembre** y el **Manos a la Obra de enero**. El frontend adapta la identidad y las páginas de la versión anterior en `~/manos`: logo, paleta amarilla, tipografías, encabezado institucional, lista de actividades y página de detalle. React + TypeScript + Vite, con base de datos y autenticación en Convex. Preparado para alojar el frontend estático en Cloudflare Pages.
 
 ## Probar ahora
 
@@ -50,7 +50,6 @@ npm run test:e2e
 Las pruebas de backend usan `convex-test` y comprueban permisos, cuentas de participantes sin acceso administrativo, aislamiento del historial y los perfiles, historial para administradores, datos de estudios y contacto de emergencia, ediciones, elección y confirmación de barrios, continuidad dentro del ciclo, años salteados, cambios de barrio, ediciones informadas, validación, duplicados, cupos, fechas, visibilidad, preservación de preguntas y el ciclo de creación, edición y eliminación de inventarios. Las pruebas de navegador cubren la demo en escritorio y celular: inscripción con y sin cuenta, datos precargados, historial personal, pestañas de la cuenta, datos personales, elección y confirmación de barrios, reintento, respuestas, CSV, creación de formularios, publicación, cierre, persistencia, filtros, navegación por teclado e inventarios con cantidades decimales, unidades opcionales e importación de CSV y archivos Excel reales. Las pruebas del lector también cubren fechas, comillas, saltos de línea, límites y rechazo de archivos inválidos.
 
 Las pruebas de navegador requieren el modo demo (sin `VITE_CONVEX_URL`). Si hay un backend configurado, ejecutá Vite con `VITE_CONVEX_URL='' npm run dev -- --port 5173` antes de la prueba.
-
 
 ## Documentación
 
