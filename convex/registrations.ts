@@ -12,12 +12,17 @@ import {
 import type { Doc, Id } from './_generated/dataModel';
 import { requireAdmin } from './admin';
 import { findProfile, saveProfileFor } from './participants';
-import { cycleOf, overviewFor, placementFor } from './zones';
+import { cycleOf, inscribedEditions, overviewFor, placementFor } from './zones';
 import { registrationFields, attachmentValidator } from './schema';
 import {
+  academicStatusOf,
   eventSummary,
+  relatedBy,
   normalizeEmail,
+  normalizeParticipant,
   validateRegistration,
+  type ParticipantSnapshot,
+  type Profile,
 } from '../src/domain';
 import { validateAttachments } from '../src/attachments';
 import { queueConfirmation, removeConfirmation } from './emails';
@@ -39,8 +44,6 @@ async function record(
   ctx: MutationCtx,
   input: Submission,
   attachments: StoredAttachment[] = [],
-  // Signed-in participants can keep these details for future forms.
-  saveProfile = false,
 ) {
   const event = await validatedEvent(ctx, input);
   // Both submission paths run with the caller's session, if any.
@@ -50,7 +53,9 @@ async function record(
     email: normalizeEmail(input.email),
     phone: input.phone.trim(),
   };
-  if (userId && saveProfile) await saveProfileFor(ctx, userId, details);
+  // Validated with the event; required for every new inscription.
+  const participant = normalizeParticipant(input.participant!);
+  if (userId) await keepRecord(ctx, userId, details, participant);
   const existing =
     (await ctx.db
       .query('registrations')
@@ -80,6 +85,7 @@ async function record(
   const registrationId = await ctx.db.insert('registrations', {
     ...registration,
     ...details,
+    participant,
     status: event.requireApproval ? 'pending' : 'accepted',
     ...(attachments.length ? { attachments } : {}),
     ...(userId ? { userId } : {}),
@@ -91,10 +97,35 @@ async function record(
   await queueConfirmation(ctx, event, (await ctx.db.get(registrationId))!);
   return result;
 }
+// Signed-in participants keep their record for the next forms. A reported
+// earlier edition joins their history unless it already has that edition.
+async function keepRecord(
+  ctx: MutationCtx,
+  userId: Id<'users'>,
+  details: Profile,
+  { previousParticipation, ...participant }: ParticipantSnapshot,
+) {
+  await saveProfileFor(ctx, userId, { ...details, ...participant });
+  if (!previousParticipation || previousParticipation === 'none') return;
+  const taken = await ctx.db
+    .query('pastEditions')
+    .withIndex('by_user', (q) =>
+      q.eq('userId', userId).eq('edition', previousParticipation.edition),
+    )
+    .first();
+  if (
+    !taken &&
+    !(await inscribedEditions(ctx, userId)).includes(
+      previousParticipation.edition,
+    )
+  )
+    await ctx.db.insert('pastEditions', { userId, ...previousParticipation });
+}
 export const submit = mutation({
+  // «saveProfile» comes from forms opened before the participant record,
+  // which now fail with a clear message instead of a validation error.
   args: { ...registrationFields, saveProfile: v.optional(v.boolean()) },
-  handler: (ctx, { saveProfile, ...input }) =>
-    record(ctx, input, [], saveProfile),
+  handler: (ctx, { saveProfile: _saveProfile, ...input }) => record(ctx, input),
 });
 // Used only by the HTTP upload endpoint. Public callers cannot attach storage IDs.
 export const validateSubmission = internalQuery({
@@ -107,9 +138,8 @@ export const submitWithAttachments = internalMutation({
   args: {
     input: inputValidator,
     attachments: v.array(attachmentValidator),
-    saveProfile: v.optional(v.boolean()),
   },
-  handler: async (ctx, { input, attachments, saveProfile }) => {
+  handler: async (ctx, { input, attachments }) => {
     try {
       validateAttachments(attachments);
     } catch (e) {
@@ -125,7 +155,7 @@ export const submitWithAttachments = internalMutation({
       )
         throw new ConvexError('No pudimos verificar el documento adjunto.');
     }
-    return await record(ctx, input, attachments, saveProfile);
+    return await record(ctx, input, attachments);
   },
 });
 export const accept = mutation({
@@ -138,7 +168,7 @@ export const accept = mutation({
       await ctx.db.patch(id, { status: 'accepted' });
   },
 });
-// Other inscriptions by the same account or, as a hint, the same email.
+// Other inscriptions by the same account or, as hints, the same DNI or email.
 async function otherRegistrations(
   ctx: QueryCtx,
   registration: Doc<'registrations'>,
@@ -147,15 +177,27 @@ async function otherRegistrations(
     .query('registrations')
     .withIndex('by_email', (q) => q.eq('email', registration.email))
     .collect();
+  const dni = registration.participant?.dni;
+  const byDni = dni
+    ? await ctx.db
+        .query('registrations')
+        .withIndex('by_dni', (q) => q.eq('participant.dni', dni))
+        .collect()
+    : [];
   const byAccount = registration.userId
     ? await ctx.db
         .query('registrations')
         .withIndex('by_user_event', (q) => q.eq('userId', registration.userId))
         .collect()
     : [];
-  const rows = new Map([...byEmail, ...byAccount].map((r) => [r._id, r]));
+  const rows = new Map(
+    [...byEmail, ...byDni, ...byAccount].map((r) => [r._id, r]),
+  );
   rows.delete(registration._id);
-  return [...rows.values()];
+  return [...rows.values()].map((row) => ({
+    row,
+    match: relatedBy(registration, row) ?? ('email' as const),
+  }));
 }
 // Account details the team uses to organize people for an activity.
 async function accountSummary(
@@ -166,9 +208,14 @@ async function accountSummary(
 ) {
   const profile = await findProfile(ctx, userId);
   return {
-    career: profile?.career,
-    graduated: profile?.graduated,
+    dni: profile?.dni,
+    birthDate: profile?.birthDate,
     emergencyContact: profile?.emergencyContact,
+    dietaryRestriction: profile?.dietaryRestriction,
+    academicStatus: profile ? academicStatusOf(profile) : undefined,
+    career: profile?.career,
+    institution: profile?.institution,
+    referralSource: profile?.referralSource,
     zone: await placementFor(ctx, userId, cycle, edition),
   };
 }
@@ -211,20 +258,19 @@ export const person = query({
     if (!registration) return null;
     const event = await ctx.db.get(registration.eventId);
     const inscriptions = await Promise.all(
-      (await otherRegistrations(ctx, registration)).map(async (row) => {
-        const event = await ctx.db.get(row.eventId);
-        if (!event) return null;
-        return {
-          _id: row._id,
-          _creationTime: row._creationTime,
-          event: eventSummary(event),
-          status: row.status ?? ('accepted' as const),
-          match:
-            registration.userId && row.userId === registration.userId
-              ? ('account' as const)
-              : ('email' as const),
-        };
-      }),
+      (await otherRegistrations(ctx, registration)).map(
+        async ({ row, match }) => {
+          const event = await ctx.db.get(row.eventId);
+          if (!event) return null;
+          return {
+            _id: row._id,
+            _creationTime: row._creationTime,
+            event: eventSummary(event),
+            status: row.status ?? ('accepted' as const),
+            match,
+          };
+        },
+      ),
     );
     return {
       inscriptions: inscriptions

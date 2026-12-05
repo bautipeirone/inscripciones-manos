@@ -19,6 +19,7 @@ import {
   type EventInput,
   type RegistrationInput,
 } from '../src/domain';
+import { participant } from './fixtures';
 const modules = import.meta.glob('../convex/**/*.ts');
 const date = Date.parse('2026-10-01T12:00:00-03:00');
 const event: EventInput = {
@@ -47,7 +48,8 @@ const event: EventInput = {
 const details = {
   name: 'Persona de prueba',
   email: 'persona@example.com',
-  phone: '',
+  phone: '341 555-0000',
+  participant,
   answers: { experience: 'Primera vez' },
   consent: true,
   website: '',
@@ -409,7 +411,6 @@ describe('participant accounts', () => {
       name: 'Ana Pérez',
       email: 'ana@example.com',
       phone: '341 555-0000',
-      saveProfile: true,
     });
     const [entry] = await ana.query(api.participants.history, {});
     expect(entry.event).toMatchObject({ _id: eventId, title: event.title });
@@ -425,7 +426,6 @@ describe('participant accounts', () => {
       eventId,
       ...details,
       email: 'ana.otra@example.com',
-      phone: '',
     });
     expect(await ana.query(api.participants.history, {})).toHaveLength(1);
     expect((await ana.query(api.participants.viewer, {}))?.phone).toBe(
@@ -454,7 +454,7 @@ describe('participant accounts', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].userId).toBeUndefined();
   });
-  test('admins see other inscriptions by the same account or email', async () => {
+  test('admins see other inscriptions by the same account, DNI or email', async () => {
     const { t, admin, eventId } = await setup();
     const [second, third] = await Promise.all(
       ['Segunda jornada', 'Tercera jornada'].map((title) =>
@@ -476,11 +476,14 @@ describe('participant accounts', () => {
       eventId: third,
       ...details,
       email: 'ANA@example.com',
+      // A mistyped DNI: only the email links it.
+      participant: { ...details.participant, dni: '30123465' },
     });
     await t.mutation(api.registrations.submit, {
       eventId: third,
       ...details,
       email: 'otra@example.com',
+      participant: { ...details.participant, dni: '40111222' },
     });
     const rows = await admin.query(api.registrations.list, {
       eventId,

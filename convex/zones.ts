@@ -38,7 +38,7 @@ const assignmentsOf = (ctx: QueryCtx, userId: Id<'users'>) =>
     .query('zoneAssignments')
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .collect();
-async function inscribedEditions(ctx: QueryCtx, userId: Id<'users'>) {
+export async function inscribedEditions(ctx: QueryCtx, userId: Id<'users'>) {
   const rows = await ctx.db
     .query('registrations')
     .withIndex('by_user_event', (q) => q.eq('userId', userId))

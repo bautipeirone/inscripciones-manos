@@ -23,12 +23,20 @@ import { ConfirmationEmail } from './ConfirmationEmail';
 import { AboutAdmin } from './AboutAdmin';
 import { RegistrationEmailsAdmin } from './RegistrationEmailsAdmin';
 import {
+  ageOn,
   csvCell,
   formatDate,
+  formatDayMonthYear,
+  normalizeDni,
+  previousParticipationText,
+  recordFieldIn,
+  recordFieldLabels,
   formatSchedule,
   formatDeadline,
   status,
+  academicStatusLabels,
   registrationStatusLabels,
+  type AcademicStatus,
   type Event,
   type EventInput,
   type AccountSummary,
@@ -676,14 +684,18 @@ function EventEditor({
         <h3 className="form-section-title">
           <span>02</span> El formulario
         </h3>
-        <div className="built-in-fields">
-          <span>Nombre y apellido *</span>
-          <span>Email *</span>
-          <span>Teléfono (opcional)</span>
+        <p className="muted small">
+          <strong>Ya pedimos la ficha de cada participante.</strong> Quien tiene
+          cuenta solo la revisa, así que no hace falta volver a preguntar:
+        </p>
+        <div className="built-in-fields" aria-label="Datos que ya pedimos">
+          {recordFieldLabels.map((label) => (
+            <span key={label}>{label}</span>
+          ))}
         </div>
         <p className="muted small">
-          Estos campos siempre están incluidos, junto con la autorización para
-          guardar los datos.
+          La participación anterior se pregunta solo a quien no tiene cuenta.
+          Agregá abajo lo propio de esta actividad.
         </p>
         {locked && (
           <p className="notice">
@@ -719,8 +731,17 @@ function EventEditor({
                     updateQuestion(q.id, { label: e.target.value })
                   }
                   placeholder="¿Qué te gustaría saber?"
+                  aria-describedby={
+                    recordFieldIn(q.label) ? `${q.id}-repeated` : undefined
+                  }
                 />
               </label>
+              {recordFieldIn(q.label) && (
+                <p className="field-hint" id={`${q.id}-repeated`}>
+                  Parece que pregunta {recordFieldIn(q.label)}, que ya está en
+                  la ficha. Si es así, podés eliminarla.
+                </p>
+              )}
               <div className="form-row">
                 <label>
                   Tipo de respuesta
@@ -889,9 +910,12 @@ function RegistrationList({
       active = false;
     };
   }, [event._id]);
+  const query = search.trim().toLowerCase();
+  const dniQuery = normalizeDni(query);
   const filtered = rows.filter(
     (r) =>
-      `${r.name} ${r.email}`.toLowerCase().includes(search.toLowerCase()) &&
+      (`${r.name} ${r.email}`.toLowerCase().includes(query) ||
+        (/^\d+$/.test(dniQuery) && !!recordOf(r)?.dni?.includes(dniQuery))) &&
       (statusFilter === 'all' || (r.status ?? 'accepted') === statusFilter),
   );
   const download = () => {
@@ -900,16 +924,23 @@ function RegistrationList({
         'Nombre',
         'Email',
         'Teléfono',
+        'DNI',
+        'Fecha de nacimiento',
+        'Edad el día de la actividad',
         'Fecha de inscripción (UTC)',
         'Consentimiento',
         'Estado',
         'Con cuenta',
         'Otras inscripciones',
-        'Carrera',
-        'Ya se recibió',
+        'Restricción alimentaria',
         'Contacto de emergencia',
         'Vínculo',
         'Teléfono de emergencia',
+        'Estado académico',
+        'Carrera o profesión',
+        'Facultad o institución',
+        'Cómo conoció el Manos',
+        'Participación anterior (informada por la persona)',
         'Barrio',
         ...event.questions.map((q) => q.label),
       ],
@@ -917,16 +948,25 @@ function RegistrationList({
         r.name,
         r.email,
         r.phone,
+        recordOf(r)?.dni ?? '',
+        recordOf(r)?.birthDate
+          ? formatDayMonthYear(recordOf(r)!.birthDate!)
+          : '',
+        String(ageText(r, event)),
         new Date(r._creationTime).toISOString(),
         r.consent ? 'Sí' : 'No',
         registrationStatusLabels[r.status ?? 'accepted'],
         r.userId ? 'Sí' : 'No',
         String(r.otherRegistrations),
-        r.account?.career ?? '',
-        r.account?.career ? (r.account.graduated ? 'Sí' : 'No') : '',
-        r.account?.emergencyContact?.name ?? '',
-        r.account?.emergencyContact?.relationship ?? '',
-        r.account?.emergencyContact?.phone ?? '',
+        recordOf(r)?.dietaryRestriction ?? '',
+        recordOf(r)?.emergencyContact?.name ?? '',
+        recordOf(r)?.emergencyContact?.relationship ?? '',
+        recordOf(r)?.emergencyContact?.phone ?? '',
+        academicStatusText(recordOf(r)),
+        recordOf(r)?.career ?? '',
+        recordOf(r)?.institution ?? '',
+        recordOf(r)?.referralSource ?? '',
+        previousParticipationText(r.participant?.previousParticipation),
         zoneText(r),
         ...event.questions.map((q) => r.answers[q.id] ?? ''),
       ]),
@@ -966,7 +1006,7 @@ function RegistrationList({
           <Search size={18} />
           <input
             aria-label="Buscar participantes"
-            placeholder="Buscar nombre o email…"
+            placeholder="Buscar nombre, email o DNI…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -1075,21 +1115,8 @@ function RegistrationList({
                 ? 'Se inscribió con su cuenta'
                 : 'Se inscribió sin cuenta'}
             </dd>
-            {detail.account && (
-              <>
-                <dt>Carrera</dt>
-                <dd>
-                  {detail.account.career
-                    ? `${detail.account.career} · ${detail.account.graduated ? 'Ya se recibió' : 'Estudiando'}`
-                    : 'No informada'}
-                </dd>
-                <dt>Contacto de emergencia</dt>
-                <dd>
-                  {detail.account.emergencyContact
-                    ? `${detail.account.emergencyContact.name} (${detail.account.emergencyContact.relationship}) · ${detail.account.emergencyContact.phone}`
-                    : 'No informado'}
-                </dd>
-              </>
+            {recordOf(detail) && (
+              <RecordDetails registration={detail} event={event} />
             )}
             {event.questions.map((q) => (
               <div key={q.id}>
@@ -1291,14 +1318,14 @@ function PersonPanel({
                   <strong>{entry.event.title}</strong>
                   <span>{formatSchedule(entry.event)}</span>
                   <small>
-                    {entry.match === 'account' ? 'Misma cuenta' : 'Mismo email'}{' '}
-                    · {registrationStatusLabels[entry.status]}
+                    {matchLabels[entry.match]} ·{' '}
+                    {registrationStatusLabels[entry.status]}
                   </small>
                 </li>
               ))}
             </ul>
             <p className="muted small">
-              Los emails no se verifican: las coincidencias por email son
+              Los emails y los DNI no se verifican: esas coincidencias son
               orientativas.
             </p>
           </>
@@ -1430,5 +1457,78 @@ function ZoneAssigner({
         </>
       )}
     </div>
+  );
+}
+
+// The record copied into the inscription or, for older inscriptions made with
+// an account, the one the account has now.
+const recordOf = (r: Registration) => r.participant ?? r.account ?? undefined;
+const academicStatusText = (record?: { academicStatus?: AcademicStatus }) =>
+  record?.academicStatus ? academicStatusLabels[record.academicStatus] : '';
+const ageText = (r: Registration, event: Event) => {
+  const birthDate = recordOf(r)?.birthDate;
+  return (birthDate && ageOn(birthDate, event.date)) ?? '';
+};
+const matchLabels = {
+  account: 'Misma cuenta',
+  dni: 'Mismo DNI',
+  email: 'Mismo email',
+};
+
+function RecordDetails({
+  registration,
+  event,
+}: {
+  registration: Registration;
+  event: Event;
+}) {
+  const record = recordOf(registration)!;
+  const contact = record.emergencyContact;
+  const age = ageText(registration, event);
+  const previous = registration.participant?.previousParticipation;
+  return (
+    <>
+      {!registration.participant && (
+        <>
+          <dt>Ficha</dt>
+          <dd>
+            Inscripción anterior a la ficha: se muestran los datos actuales de
+            su cuenta.
+          </dd>
+        </>
+      )}
+      <dt>DNI</dt>
+      <dd>{record.dni || 'No informado'}</dd>
+      <dt>Fecha de nacimiento</dt>
+      <dd>
+        {record.birthDate
+          ? `${formatDayMonthYear(record.birthDate)}${age === '' ? '' : ` · ${age} años el día de la actividad`}`
+          : 'No informada'}
+      </dd>
+      <dt>Contacto de emergencia</dt>
+      <dd>
+        {contact
+          ? `${contact.name} (${contact.relationship}) · ${contact.phone}`
+          : 'No informado'}
+      </dd>
+      <dt>Restricción alimentaria</dt>
+      <dd>{record.dietaryRestriction || 'Sin restricciones'}</dd>
+      <dt>Estudios y trabajo</dt>
+      <dd>
+        {[record.career, academicStatusText(record), record.institution]
+          .filter(Boolean)
+          .join(' · ') || 'No informado'}
+      </dd>
+      <dt>Cómo conoció el Manos</dt>
+      <dd>{record.referralSource || 'No informado'}</dd>
+      {previous !== undefined && (
+        <>
+          <dt>Participación anterior</dt>
+          <dd>
+            {previousParticipationText(previous)} (informada por la persona)
+          </dd>
+        </>
+      )}
+    </>
   );
 }

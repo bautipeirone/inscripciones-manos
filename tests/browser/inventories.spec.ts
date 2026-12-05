@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fillRecord, next } from './record';
 import { utils, write } from 'xlsx';
 
 test('inventory creation, optional units, decimals, editing, search, persistence and confirmed deletion', async ({
@@ -286,16 +287,14 @@ for (const bookType of ['xlsx', 'xls'] as const) {
       .getByRole('button', { name: 'Importar inventario', exact: true })
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog
-      .getByLabel('Archivo CSV o Excel')
-      .setInputFiles({
-        name: `inventario.${bookType}`,
-        mimeType:
-          bookType === 'xlsx'
-            ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            : 'application/vnd.ms-excel',
-        buffer,
-      });
+    await dialog.getByLabel('Archivo CSV o Excel').setInputFiles({
+      name: `inventario.${bookType}`,
+      mimeType:
+        bookType === 'xlsx'
+          ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          : 'application/vnd.ms-excel',
+      buffer,
+    });
     const preview = dialog.getByRole('region', {
       name: 'Vista previa del inventario',
     });
@@ -364,9 +363,12 @@ test('old demo data is preserved and registration changes keep inventories', asy
   await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
   await dialog.getByLabel('Nombre y apellido').fill('Voluntaria de prueba');
   await dialog.getByLabel('Email *').fill('voluntaria@example.com');
+  await fillRecord(dialog);
+  await next(dialog);
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
+  await next(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })
