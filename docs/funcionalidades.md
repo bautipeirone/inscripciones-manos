@@ -59,13 +59,13 @@ Desplegá el backend antes del frontend. Los campos nuevos de configuración y e
 
 ## Enviar correos de inscripción
 
-El correo se programa al guardar una inscripción nueva a una actividad, con o sin cuenta y con o sin documentos. Incluye los datos de la actividad y de la inscripción. Si se requiere aprobación manual, confirma la recepción de la solicitud e indica que queda pendiente. Crear una cuenta no genera un correo de bienvenida ni de verificación.
+El correo se programa al guardar una inscripción nueva a una actividad, con o sin cuenta y con o sin documentos. Incluye los datos de la actividad y de la inscripción. Si la actividad requiere aprobación manual, al inscribirse llega solo un aviso breve de que la inscripción se recibió y debe ser aceptada; el correo completo, con los datos del formulario, el pago y los contactos, se envía cuando un administrador acepta la inscripción y usa los datos de la actividad y la configuración vigentes en ese momento. Crear una cuenta no genera un correo de bienvenida ni de verificación.
 
 ### Editar pagos y contactos
 
-En **Administración → Correos**, elegí la edición y el tipo de actividad. Las visitas de agosto a diciembre usan la edición del Manos a la Obra del enero siguiente. Cada tipo tiene su propia configuración de importes, cuotas, fechas, cuenta bancaria, envío de comprobantes y contactos por WhatsApp o email. Si los campos de pago están vacíos, el correo omite esa sección. Si la inscripción queda pendiente, el correo indica que hay que esperar la confirmación antes de pagar.
+En **Administración → Correos**, elegí la edición y el tipo de actividad. Las visitas de agosto a diciembre usan la edición del Manos a la Obra del enero siguiente. Cada tipo tiene su propia configuración de importes, cuotas, fechas, cuenta bancaria, envío de comprobantes y contactos por WhatsApp o email. Si los campos de pago están vacíos, el correo omite esa sección. El aviso de inscripción recibida no incluye pago ni contactos.
 
-La **Vista previa** muestra la plantilla con los cambios que estés editando. Podés elegir una actividad y probar el estado aceptado o pendiente. Al guardar, la configuración se aplica a las nuevas inscripciones del tipo y la edición seleccionados. Los correos ya encolados conservan los datos que tenían al registrarse.
+La **Vista previa** muestra la plantilla con los cambios que estés editando. Podés elegir una actividad y ver el correo de inscripción aceptada o el aviso de inscripción recibida. Al guardar, la configuración se aplica a los correos que se encolen desde entonces para el tipo y la edición seleccionados, incluidas las inscripciones pendientes que se acepten después. Los correos ya encolados conservan los datos que tenían al registrarse.
 
 ### Configurar el envío
 
@@ -87,7 +87,7 @@ Desplegá el backend antes del frontend. En Resend, suscribí el webhook a los e
 
 Enviá una inscripción nueva a una actividad de prueba. Con el modo de prueba activo, usá `delivered@resend.dev` como email de la inscripción. Con el envío real habilitado, usá una dirección que controles. En **Ver inscripciones → Ver respuestas → Correo de inscripción**, el webhook actualiza el estado a **Entregado** cuando Resend confirma la entrega. En **Convex → Data → resend**, las tablas `emails` y `deliveryEvents` muestran el estado y los eventos del proveedor. La demostración local no envía correos.
 
-Un fallo de correo conserva la inscripción y el cupo. La cola reintenta fallos transitorios. El administrador puede elegir **Reintentar correo** cuando se conoce que el envío no se realizó. Los reintentos conservan el contenido original y enviar de nuevo el formulario para la misma actividad y email no genera otro correo. Las inscripciones anteriores al despliegue no se envían retroactivamente y la aprobación posterior no genera otro correo.
+Un fallo de correo conserva la inscripción y el cupo. La cola reintenta fallos transitorios. El administrador puede elegir **Reintentar correo** cuando se conoce que el envío no se realizó. Los reintentos conservan el contenido original y enviar de nuevo el formulario para la misma actividad y email no genera otro correo. Las inscripciones anteriores al despliegue no se envían retroactivamente. Aceptar una inscripción pendiente envía el correo completo una sola vez; en **Correo de inscripción** se ven por separado el aviso de recepción y el correo de aceptación, cada uno con su estado y reintento.
 
 ## Adjuntar documentos
 

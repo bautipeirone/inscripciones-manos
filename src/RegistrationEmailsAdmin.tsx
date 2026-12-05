@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { confirmationTemplate } from '../convex/emailTemplate';
+import {
+  confirmationTemplate,
+  receivedTemplate,
+} from '../convex/emailTemplate';
 import { useData } from './data';
 import type { Event, EventInput } from './domain';
 import {
@@ -300,8 +303,8 @@ function EmailPreview({
   const [status, setStatus] = useState<'accepted' | 'pending'>();
   const activity =
     activities.find((event) => event._id === activityId) ?? activities[0];
-  const currentStatus =
-    status ?? (activity?.requireApproval ? 'pending' : 'accepted');
+  // The settings only apply to the accepted email, so preview it by default.
+  const currentStatus = status ?? 'accepted';
   const date = kind === 'main' ? `${edition}-01-12` : `${edition - 1}-10-24`;
   const event: EventInput = activity ?? {
     title: registrationEmailLabels[kind],
@@ -315,18 +318,22 @@ function EmailPreview({
     capacity: 0,
     questions: [],
   };
-  const preview = confirmationTemplate(
-    event,
-    {
-      _id: 'Inscripción de ejemplo',
-      name: 'Alex',
-      email: 'alex@example.com',
-      phone: '',
-      status: currentStatus,
-      answers: {},
-    },
-    content,
-  );
+  const participant = {
+    _id: 'Inscripción de ejemplo',
+    name: 'Alex',
+    email: 'alex@example.com',
+    phone: '',
+    answers: {},
+  };
+  const preview =
+    currentStatus === 'pending'
+      ? receivedTemplate(event, participant)
+      : confirmationTemplate(
+          event,
+          participant,
+          content,
+          activity?.requireApproval === true,
+        );
 
   return (
     <section
@@ -360,16 +367,25 @@ function EmailPreview({
           </select>
         </label>
         <label>
-          Estado de inscripción
+          Correo
           <select
             value={currentStatus}
             onChange={(e) => setStatus(e.target.value as typeof status)}
           >
-            <option value="accepted">Aceptada</option>
-            <option value="pending">Pendiente de aprobación</option>
+            <option value="accepted">Inscripción aceptada</option>
+            <option value="pending">
+              Inscripción recibida (requiere aprobación)
+            </option>
           </select>
         </label>
       </div>
+      {currentStatus === 'pending' && (
+        <p className="muted small">
+          Las actividades con aprobación manual envían este aviso al
+          inscribirse. El correo con pago y contactos llega al aceptar la
+          inscripción.
+        </p>
+      )}
       <p className="registration-email-subject">
         <strong>Asunto</strong> {preview.subject}
       </p>

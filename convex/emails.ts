@@ -10,7 +10,7 @@ import {
 } from './_generated/server';
 import type { Doc, Id } from './_generated/dataModel';
 import { requireAdmin } from './admin';
-import { confirmationTemplate } from './emailTemplate';
+import { confirmationTemplate, receivedTemplate } from './emailTemplate';
 import { registrationEmailFields } from './schema';
 import { prepareRegistrationEmail } from '../src/registrationEmail';
 import { eventEdition } from '../src/zones';
@@ -65,26 +65,49 @@ export function resendClient() {
   });
 }
 
-async function findConfirmation(
-  ctx: QueryCtx,
-  registrationId: Id<'registrations'>,
-) {
-  return await ctx.db
+function findEmails(ctx: QueryCtx, registrationId: Id<'registrations'>) {
+  return ctx.db
     .query('confirmationEmails')
     .withIndex('by_registration', (q) => q.eq('registrationId', registrationId))
-    .unique();
+    .collect();
 }
 
+// Inscriptions that wait for approval get a short notice; accepted ones get the
+// form email with the activity, payment and contact details. Accepting a
+// pending inscription later queues that form email (`approved`).
 export async function queueConfirmation(
   ctx: MutationCtx,
   event: Doc<'events'>,
   registration: Doc<'registrations'>,
+  approved = false,
 ) {
-  const settings = await findSettings(ctx, eventEdition(event), event.kind);
+  const kind =
+    registration.status === 'pending'
+      ? ('received' as const)
+      : ('confirmation' as const);
+  if (
+    kind === 'confirmation' &&
+    (await findEmails(ctx, registration._id)).some(
+      (email) => email.kind === 'confirmation',
+    )
+  )
+    return;
+  const settings =
+    kind === 'confirmation'
+      ? await findSettings(ctx, eventEdition(event), event.kind)
+      : null;
   const id = await ctx.db.insert('confirmationEmails', {
     registrationId: registration._id,
+    kind,
     to: registration.email,
-    ...confirmationTemplate(event, registration, settings ?? undefined),
+    ...(kind === 'received'
+      ? receivedTemplate(event, registration)
+      : confirmationTemplate(
+          event,
+          registration,
+          settings ?? undefined,
+          approved,
+        )),
     state: 'pending',
     attempts: 0,
   });
@@ -145,38 +168,44 @@ function safeToRetry(status: EmailStatus) {
   );
 }
 
+// Emails of an inscription in the order they were queued. Legacy inscriptions
+// were never queued and return an empty list.
 export const status = query({
   args: { registrationId: v.id('registrations') },
   handler: async (ctx, { registrationId }) => {
     await requireAdmin(ctx);
-    const email = await findConfirmation(ctx, registrationId);
-    if (!email) return null; // Legacy inscriptions were never queued.
-    const delivery = email.componentEmailId
-      ? await resendClient().status(ctx, email.componentEmailId as EmailId)
-      : null;
-    return {
-      state:
-        delivery?.status ??
-        (email.componentEmailId ? ('unknown' as const) : email.state),
-      error: delivery?.errorMessage ?? email.error ?? null,
-      attempts: email.attempts,
-      canRetry: email.componentEmailId
-        ? delivery !== null && safeToRetry(delivery)
-        : email.state === 'failed',
-      complained: delivery?.complained ?? false,
-    };
+    const emails = await findEmails(ctx, registrationId);
+    return await Promise.all(emails.map((email) => emailStatus(ctx, email)));
   },
 });
 
+async function emailStatus(ctx: QueryCtx, email: Doc<'confirmationEmails'>) {
+  const delivery = email.componentEmailId
+    ? await resendClient().status(ctx, email.componentEmailId as EmailId)
+    : null;
+  return {
+    id: email._id,
+    kind: email.kind ?? null,
+    subject: email.subject,
+    state:
+      delivery?.status ??
+      (email.componentEmailId ? ('unknown' as const) : email.state),
+    error: delivery?.errorMessage ?? email.error ?? null,
+    attempts: email.attempts,
+    canRetry: email.componentEmailId
+      ? delivery !== null && safeToRetry(delivery)
+      : email.state === 'failed',
+    complained: delivery?.complained ?? false,
+  };
+}
+
 export const retry = mutation({
-  args: { registrationId: v.id('registrations') },
-  handler: async (ctx, { registrationId }): Promise<void> => {
+  args: { id: v.id('confirmationEmails') },
+  handler: async (ctx, { id }): Promise<void> => {
     await requireAdmin(ctx);
-    if (!(await ctx.db.get(registrationId)))
-      throw new ConvexError('No encontramos la inscripción.');
-    const email = await findConfirmation(ctx, registrationId);
-    if (!email)
-      throw new ConvexError('Esta inscripción no tiene un correo pendiente.');
+    const email = await ctx.db.get(id);
+    if (!email || !(await ctx.db.get(email.registrationId)))
+      throw new ConvexError('No encontramos el correo de la inscripción.');
     if (email.componentEmailId) {
       const delivery = await resendClient().status(
         ctx,
@@ -202,15 +231,18 @@ export async function removeConfirmation(
   ctx: MutationCtx,
   registrationId: Id<'registrations'>,
 ) {
-  const email = await findConfirmation(ctx, registrationId);
-  if (!email) return;
-  if (email.componentEmailId) {
-    const delivery = await resendClient().status(
-      ctx,
-      email.componentEmailId as EmailId,
-    );
-    if (delivery?.status === 'waiting' || delivery?.status === 'queued')
-      await resendClient().cancelEmail(ctx, email.componentEmailId as EmailId);
+  for (const email of await findEmails(ctx, registrationId)) {
+    if (email.componentEmailId) {
+      const delivery = await resendClient().status(
+        ctx,
+        email.componentEmailId as EmailId,
+      );
+      if (delivery?.status === 'waiting' || delivery?.status === 'queued')
+        await resendClient().cancelEmail(
+          ctx,
+          email.componentEmailId as EmailId,
+        );
+    }
+    await ctx.db.delete(email._id);
   }
-  await ctx.db.delete(email._id);
 }
