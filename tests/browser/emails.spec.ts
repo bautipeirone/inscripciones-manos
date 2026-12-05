@@ -23,7 +23,7 @@ test('admins preview and save payment and contact details for each edition and a
   const save = page.getByRole('button', { name: 'Guardar cambios' });
   await expect(edition).toHaveValue('2027');
   await expect(
-    preview.getByText('Visita diagnóstica · Edición 2027'),
+    preview.getByText('Visita diagnóstico · Edición 2027'),
   ).toBeVisible();
   await alias.fill('visitas.test');
   await page.getByRole('button', { name: 'Agregar contacto' }).click();

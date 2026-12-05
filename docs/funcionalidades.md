@@ -10,7 +10,7 @@ La recuperación usa la misma configuración de Resend que los [correos de inscr
 
 Cada ciclo de ediciones (por ejemplo, 2025–2027) trabaja en un grupo de barrios. La plataforma lo modela así:
 
-- **Edición**: lleva el año del Manos a la Obra de enero. Las visitas diagnósticas de agosto a diciembre preparan el enero siguiente, así que pertenecen a la edición siguiente (las visitas de octubre de 2026 son de la edición 2027). La regla está en `editionOf` (`src/zones.ts`).
+- **Edición**: lleva el año del Manos a la Obra de enero. Las visitas diagnóstico de agosto a diciembre preparan el enero siguiente, así que pertenecen a la edición siguiente (las visitas de octubre de 2026 son de la edición 2027). La regla está en `editionOf` (`src/zones.ts`).
 - **Ciclo**: un rango de ediciones con su propio grupo de barrios. No está fijo en tres años ni en tres barrios.
 - **Asignación**: el barrio de una persona en un ciclo, desde una edición en adelante. La persona puede elegir un barrio la primera vez en el ciclo; queda **pendiente** hasta que el equipo la confirma o asigna otro. Si no elige, el equipo le asigna uno. Después de la confirmación sigue en el mismo barrio durante todo el ciclo, aunque no participe un año.
 - **Cambios**: el equipo puede mover a alguien desde una edición; las ediciones anteriores conservan el barrio al que fue.
