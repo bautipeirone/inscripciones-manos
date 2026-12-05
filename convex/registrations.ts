@@ -134,8 +134,12 @@ export const accept = mutation({
     await requireAdmin(ctx);
     const registration = await ctx.db.get(id);
     if (!registration) throw new ConvexError('No encontramos la inscripción.');
-    if (registration.status === 'pending')
-      await ctx.db.patch(id, { status: 'accepted' });
+    if (registration.status !== 'pending') return;
+    await ctx.db.patch(id, { status: 'accepted' });
+    // The form email uses the activity and email settings current at approval.
+    const event = await ctx.db.get(registration.eventId);
+    if (event)
+      await queueConfirmation(ctx, event, (await ctx.db.get(id))!, true);
   },
 });
 // Other inscriptions by the same account or, as a hint, the same email.

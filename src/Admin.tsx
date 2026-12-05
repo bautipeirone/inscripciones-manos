@@ -1335,6 +1335,7 @@ function RegistrationList({
                     <ConfirmationEmail
                       key={detail._id}
                       registrationId={detail._id}
+                      pending={detail.status === 'pending'}
                       disabled={deleting}
                     />
                   </div>

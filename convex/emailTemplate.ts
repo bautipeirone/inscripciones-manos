@@ -15,7 +15,6 @@ type Participant = {
   email: string;
   phone: string;
   answers: Record<string, string>;
-  status?: 'pending' | 'accepted';
   attachments?: { name: string }[];
 };
 
@@ -134,24 +133,12 @@ export function confirmationTemplate(
   event: EventInput,
   participant: Participant,
   settings?: RegistrationEmailContent,
+  // True when the team accepted an inscription that was pending approval.
+  approved = false,
 ) {
-  const pending = participant.status === 'pending';
-  const heading = pending ? 'Inscripción recibida' : 'Inscripción confirmada';
-  const message = pending
-    ? 'Recibimos tu solicitud. Tu inscripción está pendiente de aprobación por el equipo de Manos a la Obra. Tu participación todavía no está confirmada.'
-    : event.kind === 'main'
-      ? 'Tu inscripción fue registrada y aceptada. ¡Nos vemos en el Manos a la Obra!'
-      : 'Tu inscripción fue registrada y aceptada. ¡Te esperamos en la visita diagnóstica!';
-  const activityDetails: EmailDetail[] = [
-    ['Actividad', event.title],
-    ['Fecha y horario (Argentina, UTC−3)', formatSchedule(event)],
-    ['Lugar', event.location],
-  ];
-  if (event.instructions?.trim())
-    activityDetails.push([
-      'Indicaciones para participantes',
-      event.instructions,
-    ]);
+  const heading = 'Inscripción confirmada';
+  const message = `${approved ? 'El equipo de Manos a la Obra aceptó tu inscripción.' : 'Tu inscripción fue registrada y aceptada.'} ${event.kind === 'main' ? '¡Nos vemos en el Manos a la Obra!' : '¡Te esperamos en la visita diagnóstica!'}`;
+  const activityDetails = scheduleDetails(event);
   const sections: EmailSection[] = [
     { title: 'Datos de la actividad', details: activityDetails },
   ];
@@ -164,11 +151,7 @@ export function confirmationTemplate(
         paymentFields[key].label,
         payment[key].trim(),
       ]);
-    const paragraphs = pending
-      ? [
-          'Esperá a que el equipo confirme tu participación antes de hacer el pago.',
-        ]
-      : [];
+    const paragraphs: string[] = [];
     if (payment.schedule.trim()) paragraphs.push(payment.schedule.trim());
     sections.push({
       title: 'Pago de la inscripción',
@@ -207,7 +190,7 @@ export function confirmationTemplate(
   if (links.length) sections.push({ title: 'Contactos del equipo', links });
 
   const details: EmailDetail[] = [
-    ['Estado al inscribirte', pending ? 'Pendiente de aprobación' : 'Aceptada'],
+    ['Estado', 'Aceptada'],
     ['Número de inscripción', participant._id],
     ['Nombre', participant.name],
     ['Email', participant.email],
@@ -226,13 +209,56 @@ export function confirmationTemplate(
 
   return renderEmail({
     subject: `${heading} · ${event.title}`,
-    category: `${registrationEmailLabels[event.kind]} · Edición ${eventEdition(event)}`,
+    category: category(event),
     heading,
     introduction: [`Hola, ${participant.name}.`, message],
     sections,
-    closing:
-      event.kind === 'main'
-        ? '¡Gracias por sumarte al Manos a la Obra!'
-        : '¡Gracias por sumarte a esta visita diagnóstica!',
+    closing: closing(event),
   });
 }
+
+// Short notice for inscriptions that wait for approval. The full form email,
+// with payment details and contacts, is sent once the team accepts it.
+export function receivedTemplate(event: EventInput, participant: Participant) {
+  const heading = 'Inscripción recibida';
+  return renderEmail({
+    subject: `${heading} · ${event.title}`,
+    category: category(event),
+    heading,
+    introduction: [
+      `Hola, ${participant.name}.`,
+      'Recibimos tu inscripción. Antes de confirmar tu participación, el equipo de Manos a la Obra tiene que aceptarla.',
+      'Cuando sea aceptada, te vamos a enviar otro correo con todos los datos de la actividad y los pasos a seguir. No hace falta que hagas ningún pago hasta entonces.',
+    ],
+    sections: [
+      {
+        title: 'Tu solicitud',
+        details: [
+          ...scheduleDetails(event, false),
+          ['Estado', 'Pendiente de aprobación'],
+          ['Número de inscripción', participant._id],
+        ],
+      },
+    ],
+    closing: closing(event),
+  });
+}
+
+function scheduleDetails(event: EventInput, instructions = true) {
+  const details: EmailDetail[] = [
+    ['Actividad', event.title],
+    ['Fecha y horario (Argentina, UTC−3)', formatSchedule(event)],
+    ['Lugar', event.location],
+  ];
+  if (instructions && event.instructions?.trim())
+    details.push(['Indicaciones para participantes', event.instructions]);
+  return details;
+}
+
+const category = (event: EventInput) =>
+  `${registrationEmailLabels[event.kind]} · Edición ${eventEdition(event)}`;
+
+const closing = (event: EventInput) =>
+  event.kind === 'main'
+    ? '¡Gracias por sumarte al Manos a la Obra!'
+    : '¡Gracias por sumarte a esta visita diagnóstica!';
