@@ -17,6 +17,7 @@ import { registrationFields, attachmentValidator } from './schema';
 import {
   academicStatusOf,
   eventSummary,
+  relatedBy,
   normalizeEmail,
   normalizeParticipant,
   validateRegistration,
@@ -167,7 +168,7 @@ export const accept = mutation({
       await ctx.db.patch(id, { status: 'accepted' });
   },
 });
-// Other inscriptions by the same account or, as a hint, the same email.
+// Other inscriptions by the same account or, as hints, the same DNI or email.
 async function otherRegistrations(
   ctx: QueryCtx,
   registration: Doc<'registrations'>,
@@ -176,15 +177,27 @@ async function otherRegistrations(
     .query('registrations')
     .withIndex('by_email', (q) => q.eq('email', registration.email))
     .collect();
+  const dni = registration.participant?.dni;
+  const byDni = dni
+    ? await ctx.db
+        .query('registrations')
+        .withIndex('by_dni', (q) => q.eq('participant.dni', dni))
+        .collect()
+    : [];
   const byAccount = registration.userId
     ? await ctx.db
         .query('registrations')
         .withIndex('by_user_event', (q) => q.eq('userId', registration.userId))
         .collect()
     : [];
-  const rows = new Map([...byEmail, ...byAccount].map((r) => [r._id, r]));
+  const rows = new Map(
+    [...byEmail, ...byDni, ...byAccount].map((r) => [r._id, r]),
+  );
   rows.delete(registration._id);
-  return [...rows.values()];
+  return [...rows.values()].map((row) => ({
+    row,
+    match: relatedBy(registration, row) ?? ('email' as const),
+  }));
 }
 // Account details the team uses to organize people for an activity.
 async function accountSummary(
@@ -245,20 +258,19 @@ export const person = query({
     if (!registration) return null;
     const event = await ctx.db.get(registration.eventId);
     const inscriptions = await Promise.all(
-      (await otherRegistrations(ctx, registration)).map(async (row) => {
-        const event = await ctx.db.get(row.eventId);
-        if (!event) return null;
-        return {
-          _id: row._id,
-          _creationTime: row._creationTime,
-          event: eventSummary(event),
-          status: row.status ?? ('accepted' as const),
-          match:
-            registration.userId && row.userId === registration.userId
-              ? ('account' as const)
-              : ('email' as const),
-        };
-      }),
+      (await otherRegistrations(ctx, registration)).map(
+        async ({ row, match }) => {
+          const event = await ctx.db.get(row.eventId);
+          if (!event) return null;
+          return {
+            _id: row._id,
+            _creationTime: row._creationTime,
+            event: eventSummary(event),
+            status: row.status ?? ('accepted' as const),
+            match,
+          };
+        },
+      ),
     );
     return {
       inscriptions: inscriptions

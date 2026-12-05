@@ -454,7 +454,7 @@ describe('participant accounts', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].userId).toBeUndefined();
   });
-  test('admins see other inscriptions by the same account or email', async () => {
+  test('admins see other inscriptions by the same account, DNI or email', async () => {
     const { t, admin, eventId } = await setup();
     const [second, third] = await Promise.all(
       ['Segunda jornada', 'Tercera jornada'].map((title) =>
@@ -476,11 +476,14 @@ describe('participant accounts', () => {
       eventId: third,
       ...details,
       email: 'ANA@example.com',
+      // A mistyped DNI: only the email links it.
+      participant: { ...details.participant, dni: '30123465' },
     });
     await t.mutation(api.registrations.submit, {
       eventId: third,
       ...details,
       email: 'otra@example.com',
+      participant: { ...details.participant, dni: '40111222' },
     });
     const rows = await admin.query(api.registrations.list, {
       eventId,

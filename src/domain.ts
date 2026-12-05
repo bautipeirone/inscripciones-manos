@@ -157,7 +157,7 @@ export type PersonHistoryEntry = {
   _creationTime: number;
   event: EventSummary;
   status: 'pending' | 'accepted';
-  match: 'account' | 'email';
+  match: 'account' | 'dni' | 'email';
 };
 export function status(event: Event, now = Date.now()) {
   if (!event.visible) return 'hidden';
@@ -520,4 +520,70 @@ export function maskDayMonthYear(text: string) {
   return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)]
     .filter(Boolean)
     .join('/');
+}
+// Whole years between a YYYY-MM-DD birth date and another YYYY-MM-DD date.
+export function ageOn(birthDate: string, date: string) {
+  const [by, bm, bd] = birthDate.split('-').map(Number);
+  const [y, m, d] = date.split('-').map(Number);
+  if (![by, bm, bd, y, m, d].every(Number.isFinite)) return undefined;
+  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+}
+export const previousParticipationText = (value?: PreviousParticipation) =>
+  value === undefined
+    ? ''
+    : value === 'none'
+      ? 'Primera vez'
+      : `${value.edition} · ${value.zone}`;
+// The record every inscription already asks for, as shown to the team.
+export const recordFieldLabels = [
+  'Nombre y apellido *',
+  'Email *',
+  'Teléfono *',
+  'DNI *',
+  'Fecha de nacimiento *',
+  'Contacto de emergencia *',
+  'Restricción alimentaria',
+  'Estudios y trabajo',
+  'Cómo conoció el Manos',
+  'Participación anterior',
+];
+const recordKeywords: [RegExp, string][] = [
+  [/\bdni\b|\bdocumento\b/, 'el DNI'],
+  [/nacimiento|\bedad\b|cuantos anos/, 'la fecha de nacimiento'],
+  [/emergencia/, 'el contacto de emergencia'],
+  [/telefono|celular|whatsapp/, 'el teléfono'],
+  [/\be-?mail\b|correo/, 'el email'],
+  [/nombre y apellido|\bapellido/, 'el nombre'],
+  [
+    /restriccion|celiac|vegetarian|vegan|\bdieta\b|alergi|intoleran/,
+    'la restricción alimentaria',
+  ],
+  [/carrera|facultad|estudias|recibist|profesion/, 'los estudios'],
+  [/como (nos |lo |la )?(conociste|te enteraste)/, 'cómo conoció el Manos'],
+  [
+    /participaste|edicion anterior|ediciones anteriores/,
+    'la participación anterior',
+  ],
+];
+// A hint for the event editor when a question repeats the record.
+export function recordFieldIn(label: string) {
+  const text = label
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+  return recordKeywords.find(([pattern]) => pattern.test(text))?.[1];
+}
+type RelatedRow = {
+  userId?: string;
+  email: string;
+  participant?: { dni?: string };
+};
+// Why another inscription looks like the same person. Only the account is
+// certain: emails are not verified and anyone can type a DNI.
+export function relatedBy(a: RelatedRow, b: RelatedRow) {
+  if (a.userId && a.userId === b.userId) return 'account' as const;
+  if (a.participant?.dni && a.participant.dni === b.participant?.dni)
+    return 'dni' as const;
+  if (a.email === b.email) return 'email' as const;
+  return undefined;
 }

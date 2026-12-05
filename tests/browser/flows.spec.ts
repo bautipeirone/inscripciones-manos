@@ -73,10 +73,35 @@ test('public site, custom questions, duplicate prevention, admin review and CSV'
   await expect(
     dialog.getByText('Sí, es mi primera vez', { exact: true }),
   ).toBeVisible();
+  // The record sent with the inscription, with the age on the activity day.
+  const detail = dialog.locator('.response-detail');
+  await expect(detail).toContainText('30123456');
+  await expect(detail).toContainText(
+    '06/07/2002 · 24 años el día de la actividad',
+  );
+  await expect(detail).toContainText('Silvina Pérez (Madre) · 341 555-1111');
+  await expect(detail).toContainText('Sin restricciones');
+  await expect(detail).toContainText('Primera vez (informada por la persona)');
+  const search = dialog.getByLabel('Buscar participantes');
+  await search.fill('30.123.456');
+  await expect(
+    dialog.getByRole('cell', { name: 'Voluntaria de prueba', exact: true }),
+  ).toBeVisible();
+  await search.fill('99999999');
+  await expect(
+    dialog.getByText('No encontramos inscripciones con esos filtros.'),
+  ).toBeVisible();
+  await search.fill('');
   const downloadPromise = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Exportar CSV' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('inscripciones-2027-01-10.csv');
+  const csv = await readFile(await download.path(), 'utf8');
+  expect(csv).toContain(
+    '"DNI","Fecha de nacimiento","Edad el día de la actividad"',
+  );
+  expect(csv).toContain('"30123456","06/07/2002","24"');
+  expect(csv).toContain('"Primera vez"');
   await dialog
     .getByRole('button', { name: 'Eliminar inscripción', exact: true })
     .click();
@@ -328,9 +353,17 @@ test('create custom form, visibility, manual closure and persistence', async ({
   await dialog.getByLabel('Lugar público de encuentro').fill('Plaza central');
   await dialog.getByLabel('Cierre de inscripciones').fill('2026-11-17T23:59');
   await dialog.getByRole('button', { name: 'Agregar pregunta' }).click();
-  await dialog
-    .getByLabel('Pregunta *', { exact: true })
-    .fill('¿Qué te gustaría compartir?');
+  await expect(dialog.getByLabel('Datos que ya pedimos')).toContainText(
+    'DNI *',
+  );
+  const label = dialog.getByLabel('Pregunta *', { exact: true });
+  // Questions the record already answers get a hint, not a block.
+  await label.fill('¿Tenés alguna restricción alimentaria?');
+  await expect(dialog.locator('.field-hint')).toContainText(
+    'la restricción alimentaria, que ya está en la ficha',
+  );
+  await label.fill('¿Qué te gustaría compartir?');
+  await expect(dialog.locator('.field-hint')).toHaveCount(0);
   await dialog.getByLabel('Obligatoria').check();
   await dialog
     .getByRole('button', { name: 'Crear actividad', exact: true })
@@ -965,7 +998,10 @@ test('studies, emergency contact and barrio choice reach the team, which confirm
   await dialog.getByRole('button', { name: 'Exportar CSV' }).click();
   const csv = await readFile(await (await downloadPromise).path(), 'utf8');
   expect(csv).toContain('"Contacto de emergencia"');
-  expect(csv).toContain('"Marta Pérez","Madre","341 555-0000","Barrio Oeste"');
+  expect(csv).toContain(
+    '"Marta Pérez","Madre","341 555-0000","Recibido/a","Arquitectura"',
+  );
+  expect(csv).toContain('"Barrio Oeste"');
   await page.goto('/account#datos');
   await expect(page.getByRole('region', { name: 'Barrio' })).toContainText(
     'Tu barrio: Barrio Oeste Confirmado',

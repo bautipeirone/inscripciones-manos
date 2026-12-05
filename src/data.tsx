@@ -50,6 +50,7 @@ import {
 } from './zones';
 import {
   eventSummary,
+  relatedBy,
   academicStatusOf,
   normalizeEmail,
   normalizeParticipant,
@@ -548,13 +549,9 @@ function readDemo(): DemoState {
     registrationEmails: [],
   };
 }
-// Mirrors the backend: the same account or, as a hint, the same email.
+// Mirrors the backend: the same account or, as hints, the same DNI or email.
 const othersFrom = (rows: DemoRegistration[], row: DemoRegistration) =>
-  rows.filter(
-    (r) =>
-      r._id !== row._id &&
-      (r.email === row.email || (!!row.userId && r.userId === row.userId)),
-  );
+  rows.filter((r) => r._id !== row._id && relatedBy(row, r));
 // Used only in development. This is never authentication.
 export function DemoData({ children }: { children: ReactNode }) {
   const [data, setData] = useState(readDemo);
@@ -1063,10 +1060,7 @@ export function DemoData({ children }: { children: ReactNode }) {
                   _creationTime: r._creationTime,
                   event: eventSummary(activity),
                   status: r.status ?? ('accepted' as const),
-                  match:
-                    row.userId && r.userId === row.userId
-                      ? ('account' as const)
-                      : ('email' as const),
+                  match: relatedBy(row, r)!,
                 },
               ];
             })

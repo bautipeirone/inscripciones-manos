@@ -4,11 +4,15 @@ import schema from '../convex/schema';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import {
+  ageOn,
   formatDayMonthYear,
   maskDayMonthYear,
   missingProfileFields,
   parseDayMonthYear,
   normalizeParticipant,
+  previousParticipationText,
+  recordFieldIn,
+  relatedBy,
   validateParticipant,
   type EventInput,
 } from '../src/domain';
@@ -362,5 +366,65 @@ describe('participant record in inscriptions', () => {
     const [row] = await list();
     expect(row.participant).toBeUndefined();
     expect(row.name).toBe(contact.name);
+  });
+});
+
+describe('team view of the record', () => {
+  test('ages are counted on the day of the activity', () => {
+    expect(ageOn('2002-07-06', '2026-07-05')).toBe(23);
+    expect(ageOn('2002-07-06', '2026-07-06')).toBe(24);
+    expect(ageOn('2008-12-31', '2026-10-24')).toBe(17);
+    expect(ageOn('', '2026-10-24')).toBeUndefined();
+  });
+  test('reported participation is described', () => {
+    expect(previousParticipationText('none')).toBe('Primera vez');
+    expect(previousParticipationText({ edition: 2019, zone: 'Tío Rolo' })).toBe(
+      '2019 · Tío Rolo',
+    );
+    expect(previousParticipationText(undefined)).toBe('');
+  });
+  test.each([
+    ['Número de DNI', 'el DNI'],
+    ['¿Tenés alguna restricción alimentaria?', 'la restricción alimentaria'],
+    ['¿Sos celíaco/a?', 'la restricción alimentaria'],
+    ['Teléfono de un contacto de emergencia', 'el contacto de emergencia'],
+    ['¿Qué carrera estudiás?', 'los estudios'],
+    ['¿Cómo te enteraste del Manos?', 'cómo conoció el Manos'],
+    ['¿Participaste antes?', 'la participación anterior'],
+    ['¿Traés tu almuerzo o comprás el del Manos?', undefined],
+    ['¿Tenés auto para llevar gente?', undefined],
+  ])('a question like «%s» repeats %s', (label, field) => {
+    expect(recordFieldIn(label)).toBe(field);
+  });
+  test('other inscriptions match by account, then DNI, then email', () => {
+    const row = { userId: 'u1', email: 'a@x.com', participant: { dni: '1' } };
+    expect(relatedBy(row, { ...row, email: 'b@x.com' })).toBe('account');
+    expect(
+      relatedBy(row, { email: 'b@x.com', participant: { dni: '1' } }),
+    ).toBe('dni');
+    expect(relatedBy(row, { email: 'a@x.com' })).toBe('email');
+    expect(relatedBy(row, { email: 'b@x.com' })).toBeUndefined();
+    expect(
+      relatedBy({ email: 'a@x.com' }, { email: 'b@x.com' }),
+    ).toBeUndefined();
+  });
+  test('the team sees other inscriptions with the same DNI as a hint', async () => {
+    const { t, admin, eventId, list } = await setup();
+    await t.mutation(api.registrations.submit, { eventId, ...submission });
+    const second = await admin.mutation(api.events.save, {
+      event: { ...event, title: 'Otra visita' },
+    });
+    await t.mutation(api.registrations.submit, {
+      eventId: second,
+      ...submission,
+      email: 'otro@example.com',
+      participant: { ...participant, dni: '30.123.456' },
+    });
+    const [row] = await list();
+    expect(row.otherRegistrations).toBe(1);
+    const person = await admin.query(api.registrations.person, { id: row._id });
+    expect(person?.inscriptions).toMatchObject([
+      { event: { title: 'Otra visita' }, match: 'dni' },
+    ]);
   });
 });

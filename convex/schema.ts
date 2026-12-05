@@ -227,5 +227,6 @@ export default defineSchema({
     .index('by_event', ['eventId'])
     .index('by_event_email', ['eventId', 'email'])
     .index('by_email', ['email'])
+    .index('by_dni', ['participant.dni'])
     .index('by_user_event', ['userId', 'eventId']),
 });
