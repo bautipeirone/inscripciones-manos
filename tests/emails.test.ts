@@ -191,7 +191,7 @@ describe('inscription confirmation emails', () => {
     expect(first.text).toContain('Alias: visitas.test');
     expect(first.text).not.toContain('Alias: anterior.test');
     expect(first.text).not.toContain('Alias: encuentro.test');
-    expect(first.html).toContain('Visita diagnóstica · Edición 2027');
+    expect(first.html).toContain('Visita diagnóstico · Edición 2027');
     expect(first.html).toContain('Ana &lt;Barrio Norte&gt;');
     expect(first.html).toContain('href="https://wa.me/5493415550100"');
 

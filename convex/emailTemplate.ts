@@ -137,7 +137,7 @@ export function confirmationTemplate(
   approved = false,
 ) {
   const heading = 'Inscripción confirmada';
-  const message = `${approved ? 'El equipo de Manos a la Obra aceptó tu inscripción.' : 'Tu inscripción fue registrada y aceptada.'} ${event.kind === 'main' ? '¡Nos vemos en el Manos a la Obra!' : '¡Te esperamos en la visita diagnóstica!'}`;
+  const message = `${approved ? 'El equipo de Manos a la Obra aceptó tu inscripción.' : 'Tu inscripción fue registrada y aceptada.'} ${event.kind === 'main' ? '¡Nos vemos en el Manos a la Obra!' : '¡Te esperamos en la visita!'}`;
   const activityDetails = scheduleDetails(event);
   const sections: EmailSection[] = [
     { title: 'Datos de la actividad', details: activityDetails },
@@ -261,4 +261,4 @@ const category = (event: EventInput) =>
 const closing = (event: EventInput) =>
   event.kind === 'main'
     ? '¡Gracias por sumarte al Manos a la Obra!'
-    : '¡Gracias por sumarte a esta visita diagnóstica!';
+    : '¡Gracias por sumarte a esta visita diagnóstico!';

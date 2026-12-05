@@ -230,7 +230,7 @@ export function Admin({ onHome }: { onHome: () => void }) {
                 <FileText /> Actividades
               </span>
               <strong>{data.events.length}</strong>
-              <small>Visitas diagnósticas y Manos a la Obra</small>
+              <small>Visitas diagnóstico y Manos a la Obra</small>
             </div>
             <div>
               <span>
@@ -293,7 +293,7 @@ export function Admin({ onHome }: { onHome: () => void }) {
                       {formatSchedule(event)} <span>·</span>{' '}
                       {event.kind === 'main'
                         ? `Manos a la Obra ${event.date.slice(0, 4)}`
-                        : 'Visita diagnóstica'}
+                        : 'Visita diagnóstico'}
                     </p>
                     <small>
                       Cierre: {formatDeadline(event.deadline)} (Argentina){' '}
@@ -570,14 +570,14 @@ function EventEditor({
             required
             maxLength={120}
             defaultValue={event?.title}
-            placeholder="Ej. Visita diagnóstica de octubre"
+            placeholder="Ej. Visita diagnóstico de octubre"
           />
         </label>
         <label>
           Tipo de actividad
           <select name="kind" defaultValue={event?.kind ?? 'monthly'}>
             <option value="monthly">
-              Visita diagnóstica · agosto a diciembre
+              Visita diagnóstico - agosto a diciembre
             </option>
             <option value="main">Manos a la Obra · enero</option>
           </select>

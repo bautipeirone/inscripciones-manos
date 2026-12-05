@@ -198,7 +198,7 @@ test('create custom form, visibility, manual closure and persistence', async ({
 });
 test('filters, activity details and keyboard dismissal', async ({ page }) => {
   await page
-    .getByRole('button', { name: 'Visitas diagnósticas', exact: true })
+    .getByRole('button', { name: 'Visitas diagnóstico', exact: true })
     .click();
   await expect(page.locator('.event-card')).toHaveCount(5);
   await page
@@ -363,7 +363,7 @@ test('participant accounts prefill inscriptions and keep a personal history', as
   await expect(dialog.getByText('Se inscribió con su cuenta')).toBeVisible();
   await expect(
     dialog.locator('.person-history li').filter({ hasText: 'Misma cuenta' }),
-  ).toContainText('Visita diagnóstica #3');
+  ).toContainText('Visita diagnóstico #3');
   // Leaving the account restores the anonymous form.
   await page.goto('/');
   await nav.getByRole('button', { name: 'Cerrar sesión' }).click();
