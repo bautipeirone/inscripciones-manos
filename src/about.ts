@@ -32,7 +32,7 @@ export const defaultAbout: AboutContent = {
   sections: [
     {
       title: 'Qué hacemos',
-      body: 'De agosto a diciembre hacemos visitas diagnósticas: jornadas de encuentro con los vecinos para construir vínculos y relevar las problemáticas y necesidades de cada barrio.\n\nEn enero llega el Manos a la Obra: varios días de trabajo compartido con la comunidad para llevar adelante lo que preparamos durante las visitas.',
+      body: 'De agosto a diciembre hacemos visitas diagnóstico: jornadas de encuentro con los vecinos para construir vínculos y relevar las problemáticas y necesidades de cada barrio.\n\nEn enero llega el Manos a la Obra: varios días de trabajo compartido con la comunidad para llevar adelante lo que preparamos durante las visitas.',
     },
     {
       title: 'Cómo nos organizamos',

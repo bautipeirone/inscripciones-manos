@@ -23,7 +23,7 @@ test('admins preview and save payment and contact details for each edition and a
   const save = page.getByRole('button', { name: 'Guardar cambios' });
   await expect(edition).toHaveValue('2027');
   await expect(
-    preview.getByText('Visita diagnóstica · Edición 2027'),
+    preview.getByText('Visita diagnóstico · Edición 2027'),
   ).toBeVisible();
   await alias.fill('visitas.test');
   await page.getByRole('button', { name: 'Agregar contacto' }).click();
@@ -35,14 +35,13 @@ test('admins preview and save payment and contact details for each edition and a
     'href',
     'https://wa.me/5493415550100',
   );
-  await page
-    .getByRole('combobox', { name: 'Estado de inscripción' })
-    .selectOption('pending');
+  const email = page.getByRole('combobox', { name: 'Correo', exact: true });
+  await email.selectOption('pending');
+  await expect(preview.getByText(/tiene que aceptarla/)).toBeVisible();
   await expect(
-    preview.getByText(
-      'Esperá a que el equipo confirme tu participación antes de hacer el pago.',
-    ),
-  ).toBeVisible();
+    preview.getByRole('heading', { name: 'Pago de la inscripción' }),
+  ).toHaveCount(0);
+  await email.selectOption('accepted');
   await save.click();
   await expect(page.getByText('Cambios guardados.')).toBeVisible();
 

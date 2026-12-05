@@ -198,7 +198,7 @@ test('create custom form, visibility, manual closure and persistence', async ({
 });
 test('filters, activity details and keyboard dismissal', async ({ page }) => {
   await page
-    .getByRole('button', { name: 'Visitas diagnósticas', exact: true })
+    .getByRole('button', { name: 'Visitas diagnóstico', exact: true })
     .click();
   await expect(page.locator('.event-card')).toHaveCount(5);
   await page
@@ -363,7 +363,7 @@ test('participant accounts prefill inscriptions and keep a personal history', as
   await expect(dialog.getByText('Se inscribió con su cuenta')).toBeVisible();
   await expect(
     dialog.locator('.person-history li').filter({ hasText: 'Misma cuenta' }),
-  ).toContainText('Visita diagnóstica #3');
+  ).toContainText('Visita diagnóstico #3');
   // Leaving the account restores the anonymous form.
   await page.goto('/');
   await nav.getByRole('button', { name: 'Cerrar sesión' }).click();
@@ -736,6 +736,27 @@ test('studies, emergency contact and barrio choice reach the team, which confirm
   const csv = await readFile(await (await downloadPromise).path(), 'utf8');
   expect(csv).toContain('"Contacto de emergencia"');
   expect(csv).toContain('"Marta Pérez","Madre","341 555-0000","Barrio Oeste"');
+  // Filter and group by barrio, then export only what the list shows.
+  await expect(
+    dialog.getByRole('button', { name: /Exportar filtradas/ }),
+  ).toHaveCount(0);
+  await dialog
+    .getByRole('combobox', { name: /^Barrio/ })
+    .first()
+    .selectOption({ label: 'Barrio Oeste (1)' });
+  await dialog.getByLabel('Agrupar por barrio').check();
+  await expect(
+    dialog.getByRole('row', { name: /^Barrio Oeste 1 inscripción$/ }),
+  ).toBeVisible();
+  const filteredPromise = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Exportar filtradas (1)' }).click();
+  const filtered = await filteredPromise;
+  expect(filtered.suggestedFilename()).toMatch(
+    /^inscripciones-\d{4}-01-10-barrio-oeste\.csv$/,
+  );
+  expect(await readFile(await filtered.path(), 'utf8')).toContain(
+    '"Persona Barrio"',
+  );
   await page.goto('/account#datos');
   await expect(page.getByRole('region', { name: 'Barrio' })).toContainText(
     'Tu barrio: Barrio Oeste Confirmado',
