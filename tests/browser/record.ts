@@ -16,3 +16,7 @@ export async function fillRecord(dialog: Locator) {
   );
   if (await previous.count()) await previous.selectOption('no');
 }
+
+export async function next(dialog: Locator) {
+  await dialog.getByRole('button', { name: 'Siguiente' }).click();
+}

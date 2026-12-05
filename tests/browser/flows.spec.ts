@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { fillRecord } from './record';
+import { fillRecord, next } from './record';
 test.beforeEach(async ({ page }) => {
   // Stable clock for seed dates, deadline labels and deterministic forms.
   await page.clock.setFixedTime(new Date('2026-09-26T12:00:00-03:00'));
@@ -24,10 +24,12 @@ test('public site, custom questions, duplicate prevention, admin review and CSV'
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nombre y apellido').fill('Voluntaria de prueba');
   await dialog.getByLabel('Email *').fill('VOLUNTARIA@example.com');
+  await fillRecord(dialog);
+  await next(dialog);
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
-  await fillRecord(dialog);
+  await next(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })
@@ -39,10 +41,12 @@ test('public site, custom questions, duplicate prevention, admin review and CSV'
   await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
   await dialog.getByLabel('Nombre y apellido').fill('Duplicate attempt');
   await dialog.getByLabel('Email *').fill('voluntaria@example.com');
+  await fillRecord(dialog);
+  await next(dialog);
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Ya participé antes');
-  await fillRecord(dialog);
+  await next(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })
@@ -121,8 +125,10 @@ for (const [scenario, option] of [
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Nombre y apellido').fill('Voluntaria de prueba');
     await dialog.getByLabel('Email *').fill('voluntaria@example.com');
-    await dialog.getByLabel(label).selectOption({ index: 1 });
     await fillRecord(dialog);
+    await next(dialog);
+    await dialog.getByLabel(label).selectOption({ index: 1 });
+    await next(dialog);
     await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
     await dialog
       .getByRole('button', { name: 'Confirmar mi inscripción' })
@@ -135,6 +141,70 @@ for (const [scenario, option] of [
     ).toBeVisible();
   });
 }
+test('the staged form checks each step and keeps values when going back', async ({
+  page,
+}) => {
+  await page.goto('/activities/demo-main');
+  await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const heading = (name: string) =>
+    dialog.getByRole('heading', { name, exact: true, level: 3 });
+  await expect(
+    dialog.getByRole('list', { name: 'Pasos de la inscripción' }),
+  ).toContainText('Tus datos');
+  // Empty required fields keep the form on the first step.
+  await next(dialog);
+  await expect(heading('Tus datos')).toBeVisible();
+  await expect(heading('La actividad')).toBeHidden();
+  await dialog.getByLabel('Nombre y apellido').fill('Persona por etapas');
+  await dialog.getByLabel('Email *').fill('etapas@example.com');
+  await fillRecord(dialog);
+  // The same rules as the server run before leaving the step.
+  await dialog.getByLabel('Fecha de nacimiento *').fill('31/02/2002');
+  await next(dialog);
+  await expect(dialog.getByRole('alert')).toContainText('fecha de nacimiento');
+  await dialog.getByLabel('Fecha de nacimiento *').fill('06/07/2002');
+  await dialog
+    .getByLabel('¿Participaste en un Manos a la Obra anterior? *')
+    .selectOption('yes');
+  await dialog
+    .getByRole('combobox', { name: 'Última edición' })
+    .selectOption('2026');
+  await dialog
+    .locator('select[name="previousKnownZone"]')
+    .selectOption({ index: 1 });
+  const zone = await dialog
+    .locator('select[name="previousKnownZone"]')
+    .inputValue();
+  await next(dialog);
+  await expect(heading('La actividad')).toBeVisible();
+  await dialog
+    .getByLabel('¿Es tu primera experiencia')
+    .selectOption('Ya participé antes');
+  await next(dialog);
+  const review = dialog.locator('.record-review');
+  await expect(review).toContainText(`2026 · ${zone}`);
+  await expect(review).toContainText('Silvina Pérez (Madre) · 341 555-1111');
+  // Going back keeps every answer.
+  await dialog.getByRole('button', { name: 'Atrás' }).click();
+  await expect(dialog.getByLabel('¿Es tu primera experiencia')).toHaveValue(
+    'Ya participé antes',
+  );
+  await dialog.getByRole('button', { name: 'Atrás' }).click();
+  await expect(dialog.getByLabel('DNI *')).toHaveValue('30123456');
+  await next(dialog);
+  await next(dialog);
+  // The consent is checked on the last step.
+  await dialog
+    .getByRole('button', { name: 'Confirmar mi inscripción' })
+    .click();
+  await expect(dialog.getByText('Tu inscripción fue recibida.')).toHaveCount(0);
+  await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
+  await dialog
+    .getByRole('button', { name: 'Confirmar mi inscripción' })
+    .click();
+  await expect(dialog.getByText('Tu inscripción fue recibida.')).toBeVisible();
+});
 test('create custom form, visibility, manual closure and persistence', async ({
   page,
 }) => {
@@ -298,10 +368,12 @@ test('participant accounts prefill inscriptions and keep a personal history', as
   await dialog
     .getByRole('textbox', { name: 'Teléfono *', exact: true })
     .fill('341 555-0000');
+  await fillRecord(dialog);
+  await next(dialog);
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
-  await fillRecord(dialog);
+  await next(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })
@@ -341,17 +413,27 @@ test('participant accounts prefill inscriptions and keep a personal history', as
   await expect(page.getByLabel('Nombre y apellido')).toHaveValue(
     'Participante Actualizada',
   );
-  // A second activity uses the updated details.
+  // With a complete record and no activity questions, the form opens on the
+  // review of the updated details.
   await page.goto('/activities/demo-10');
   await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
-  await expect(dialog.getByLabel('Nombre y apellido')).toHaveValue(
-    'Participante Actualizada',
+  const review = dialog.locator('.record-review');
+  await expect(review).toContainText('Participante Actualizada');
+  await expect(review).toContainText('30123456 · 06/07/2002');
+  await expect(review).toContainText('Silvina Pérez (Madre) · 341 555-1111');
+  await expect(review).toContainText('Sin restricciones');
+  await expect(dialog.getByRole('button', { name: 'Siguiente' })).toHaveCount(
+    0,
   );
+  // Editing goes back to the details, which keep the saved values.
+  await review.getByRole('button', { name: 'Editar' }).click();
   // The saved birth date comes back as dd/mm/aaaa.
   await expect(dialog.getByLabel('Fecha de nacimiento *')).toHaveValue(
     '06/07/2002',
   );
-  await fillRecord(dialog);
+  await dialog.getByLabel('Restricción alimentaria').fill('Celiaquía');
+  await next(dialog);
+  await expect(review).toContainText('Celiaquía');
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })
@@ -406,10 +488,12 @@ test('manual approval can be configured, requested, filtered and accepted with a
   ).toBeVisible();
   await dialog.getByLabel('Nombre y apellido').fill('Persona pendiente');
   await dialog.getByLabel('Email *').fill('pendiente@example.com');
+  await fillRecord(dialog);
+  await next(dialog);
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
-  await fillRecord(dialog);
+  await next(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog.getByRole('button', { name: 'Enviar mi solicitud' }).click();
   await expect(
@@ -459,10 +543,12 @@ test('receipts can be attached, retained across reloads, downloaded by admins an
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nombre y apellido').fill('Persona con comprobante');
   await dialog.getByLabel('Email *').fill('comprobante@example.com');
+  await fillRecord(dialog);
+  await next(dialog);
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
-  await fillRecord(dialog);
+  await next(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   const receipt = {
     name: 'comprobante.pdf',
@@ -554,10 +640,12 @@ test('document validation keeps the form usable for a corrected upload', async (
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nombre y apellido').fill('Persona que reintenta');
   await dialog.getByLabel('Email *').fill('reintento@example.com');
+  await fillRecord(dialog);
+  await next(dialog);
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
-  await fillRecord(dialog);
+  await next(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   const fileInput = dialog.getByLabel('Documentos (opcional)');
   await fileInput.setInputFiles({
@@ -607,10 +695,12 @@ test('a failed document upload shows an error and can be retried with the same f
     .getByLabel('Nombre y apellido')
     .fill('Persona que conserva archivos');
   await dialog.getByLabel('Email *').fill('retry-upload@example.com');
+  await fillRecord(dialog);
+  await next(dialog);
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
-  await fillRecord(dialog);
+  await next(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog.getByLabel('Documentos (opcional)').setInputFiles({
     name: 'receipt.pdf',
@@ -717,10 +807,8 @@ test('studies, emergency contact and barrio choice reach the team, which confirm
   await page.goto('/activities/demo-main');
   await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('El equipo también verá tu barrio');
-  await dialog
-    .getByLabel('¿Es tu primera experiencia')
-    .selectOption('Ya participé antes');
+  // An incomplete record opens on the details, prefilled from the account.
+  await expect(dialog).toContainText('Completá tu ficha una sola vez');
   // The emergency contact comes from the account; the rest is still missing.
   await expect(dialog.getByLabel('Nombre del contacto')).toHaveValue(
     'Marta Pérez',
@@ -733,6 +821,15 @@ test('studies, emergency contact and barrio choice reach the team, which confirm
   const birthDate = dialog.getByLabel('Fecha de nacimiento *');
   await birthDate.pressSequentially('06072002');
   await expect(birthDate).toHaveValue('06/07/2002');
+  // Accounts already have their history; only people without one report it.
+  await expect(
+    dialog.getByLabel('¿Participaste en un Manos a la Obra anterior? *'),
+  ).toHaveCount(0);
+  await next(dialog);
+  await dialog
+    .getByLabel('¿Es tu primera experiencia')
+    .selectOption('Ya participé antes');
+  await next(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })

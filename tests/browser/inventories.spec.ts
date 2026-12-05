@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fillRecord } from './record';
+import { fillRecord, next } from './record';
 import { utils, write } from 'xlsx';
 
 test('inventory creation, optional units, decimals, editing, search, persistence and confirmed deletion', async ({
@@ -363,10 +363,12 @@ test('old demo data is preserved and registration changes keep inventories', asy
   await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
   await dialog.getByLabel('Nombre y apellido').fill('Voluntaria de prueba');
   await dialog.getByLabel('Email *').fill('voluntaria@example.com');
+  await fillRecord(dialog);
+  await next(dialog);
   await dialog
     .getByLabel('¿Es tu primera experiencia')
     .selectOption('Sí, es mi primera vez');
-  await fillRecord(dialog);
+  await next(dialog);
   await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
   await dialog
     .getByRole('button', { name: 'Confirmar mi inscripción' })
