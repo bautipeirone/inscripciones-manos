@@ -286,16 +286,14 @@ for (const bookType of ['xlsx', 'xls'] as const) {
       .getByRole('button', { name: 'Importar inventario', exact: true })
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog
-      .getByLabel('Archivo CSV o Excel')
-      .setInputFiles({
-        name: `inventario.${bookType}`,
-        mimeType:
-          bookType === 'xlsx'
-            ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            : 'application/vnd.ms-excel',
-        buffer,
-      });
+    await dialog.getByLabel('Archivo CSV o Excel').setInputFiles({
+      name: `inventario.${bookType}`,
+      mimeType:
+        bookType === 'xlsx'
+          ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          : 'application/vnd.ms-excel',
+      buffer,
+    });
     const preview = dialog.getByRole('region', {
       name: 'Vista previa del inventario',
     });

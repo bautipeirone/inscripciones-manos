@@ -51,7 +51,6 @@ Las pruebas de backend usan `convex-test` y comprueban permisos, cuentas de part
 
 Las pruebas de navegador requieren el modo demo (sin `VITE_CONVEX_URL`). Si hay un backend configurado, ejecutá Vite con `VITE_CONVEX_URL='' npm run dev -- --port 5173` antes de la prueba.
 
-
 ## Documentación
 
 - [Funcionalidades](docs/funcionalidades.md): barrios, aprobación de inscripciones, correos, documentos adjuntos, inventarios y la página Nosotros.
