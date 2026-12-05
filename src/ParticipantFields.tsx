@@ -93,6 +93,7 @@ export function ParticipantFields({
         </legend>
         <p className="muted small">
           El equipo lo usa solo ante una emergencia durante las actividades.
+          Avisale que lo anotaste.
         </p>
         <label>
           Nombre del contacto

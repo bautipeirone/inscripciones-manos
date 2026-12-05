@@ -49,6 +49,62 @@ npx convex import --table historicalZoneCycles src/historicalZoneCycles.json
 
 La función de inventarios agrega la tabla `inventories` y las operaciones privadas `inventories:listAdmin`, `inventories:save` e `inventories:remove`. Desplegá también estos cambios de backend antes de publicar el frontend. No requiere migrar actividades ni inscripciones existentes. La demo conserva sus datos anteriores y empieza con una lista de inventarios vacía.
 
+## Ficha de participante
+
+Cada inscripción pide una **ficha** con los datos que se repiten en todas las actividades. Así, quien tiene cuenta no vuelve a completarlos y el equipo no tiene que agregarlos como preguntas. El formulario se divide en pasos:
+
+1. **Tus datos**:
+   - Obligatorios: nombre, email, teléfono, DNI, fecha de nacimiento (`dd/mm/aaaa`) y contacto de emergencia (nombre, vínculo y teléfono).
+   - Opcionales: restricción alimentaria, estado académico (estudiante, recibido/a o no estudio), carrera o profesión, facultad o institución y cómo conoció el Manos.
+   - Solo para quien no tiene cuenta: si participó en un Manos a la Obra anterior y, en ese caso, la última edición y el barrio.
+2. **La actividad**: las preguntas propias de la actividad. Este paso no aparece si la actividad no tiene preguntas.
+3. **Confirmar**: muestra el resumen de la ficha y pide los documentos opcionales y la autorización para guardar los datos.
+
+Cada paso se valida antes de avanzar, y volver atrás conserva lo completado.
+
+**Con cuenta.** La ficha se completa con los datos de la cuenta. Si está completa, el formulario empieza en el resumen; **Editar** vuelve a mostrar los datos. Lo que se envía reemplaza la ficha de la cuenta, incluidos los campos opcionales que se dejen vacíos. Un reintento para la misma actividad no crea otra inscripción, pero sí actualiza la ficha.
+
+**Sin cuenta.** Nunca se completan datos a partir del email, porque no está verificado.
+
+En el último paso, la persona puede marcar **Guardar mis datos en una cuenta** y elegir **Crear una cuenta** o **Ya tengo una cuenta**, en los dos casos con el email de su ficha y una contraseña. Primero se inicia la sesión y después se envía la inscripción, que queda vinculada a la cuenta. La ficha se guarda en la cuenta, y la edición anterior informada se suma al historial de barrios como «informada por la persona». En la próxima actividad, esa persona solo revisa su ficha. Si la inscripción falla después de crear la cuenta, la sesión queda iniciada y el reintento solo envía la inscripción.
+
+**Copia de la ficha.** Cada inscripción guarda una copia de la ficha tal como se envió. Si la persona cambia su ficha después, sus inscripciones anteriores no se modifican. Las inscripciones anteriores a la ficha no tienen copia: si se hicieron con cuenta, el panel muestra los datos actuales de esa cuenta.
+
+El correo de inscripción no incluye la ficha. Solo usa el nombre, el email, el teléfono, las respuestas y los documentos.
+
+### Ver la ficha en el panel
+
+En **Ver inscripciones → Ver respuestas**, el detalle muestra la ficha de esa inscripción, con la edad que la persona tiene el día de la actividad. **Exportar CSV** suma estas columnas:
+
+- DNI;
+- fecha de nacimiento y edad;
+- restricción alimentaria;
+- contacto de emergencia;
+- estado académico;
+- carrera;
+- facultad;
+- cómo conoció el Manos;
+- participación anterior informada por la persona.
+
+El buscador también encuentra inscripciones por DNI, con o sin puntos.
+
+**Otras inscripciones** lista las de la misma cuenta, el mismo DNI o el mismo email, y muestra la coincidencia más fuerte en ese orden. Solo la cuenta identifica con certeza a la persona: el DNI y el email los escribe cada uno y no se verifican, por lo que esas coincidencias son orientativas. Las coincidencias por DNI nunca bloquean una inscripción. Los duplicados dentro de una misma actividad se siguen controlando por email.
+
+Al crear o editar una actividad, **El formulario** muestra los datos que ya pide la ficha. Si una pregunta parece repetir alguno (por ejemplo, «¿Sos celíaco/a?»), aparece un aviso debajo. El aviso no impide guardarla.
+
+### Desplegar la ficha
+
+Desplegá el backend antes del frontend. Los cambios no requieren migración:
+
+- `registrations` agrega el campo opcional `participant` (la copia de la ficha) y el índice `by_dni`.
+- `profiles` agrega los campos de la ficha.
+- Los perfiles que tienen el campo anterior `graduated` se leen como estado académico: recibido/a o estudiante.
+
+Al desplegar, tené en cuenta lo siguiente:
+
+- **Formularios abiertos antes del despliegue.** Envían la inscripción sin ficha, y el servidor la rechaza con «El formulario cambió. Volvé a abrirlo.». La persona tiene que recargar la página y completar de nuevo.
+- **Actividades que ya recibieron inscripciones.** Sus preguntas quedan fijas. Si alguna pregunta datos que ahora están en la ficha (DNI, alimentación, contacto de emergencia), no se puede quitar, así que las nuevas inscripciones los responden dos veces hasta que la actividad cierre. En las actividades nuevas no agregues esas preguntas.
+
 ## Aprobar inscripciones
 
 Al crear o editar una actividad, activá **Requerir aprobación manual** para que las nuevas solicitudes queden pendientes. Tanto las pendientes como las aceptadas reservan cupo; aceptar una solicitud no consume un segundo lugar. Eliminar una inscripción libera su lugar. Cambiar la opción afecta solo a las nuevas solicitudes: las pendientes anteriores necesitan aceptación manual y las aceptadas conservan su estado. Las inscripciones anteriores a esta función se consideran aceptadas.

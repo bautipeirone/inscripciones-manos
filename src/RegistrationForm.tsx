@@ -509,8 +509,9 @@ export function RegistrationForm({
             <span>
               Autorizo al Equipo de Inscripciones del Proyecto Manos a la Obra a
               guardar mis datos, incluidos los de salud y alimentación que
-              informe, para organizar esta actividad y contactarme sobre mi
-              participación. *
+              informe, para organizar esta actividad, contactarme sobre mi
+              participación y avisar a mi contacto de emergencia si hace falta.
+              *
             </span>
           </label>
         </FormStep>
