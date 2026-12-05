@@ -2092,3 +2092,22 @@ tr:last-child td {
     margin-top: 8px;
   }
 }
+.account-fields {
+  margin-block: 4px 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.account-fields legend {
+  padding: 0 4px;
+}
+.account-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-block: 12px;
+}
+.account-choice .checkbox-label {
+  align-items: center;
+  font-size: 14px;
+}

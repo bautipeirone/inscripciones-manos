@@ -205,6 +205,106 @@ test('the staged form checks each step and keeps values when going back', async 
     .click();
   await expect(dialog.getByText('Tu inscripción fue recibida.')).toBeVisible();
 });
+test('people without an account can create one from the form and only review their record next time', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/activities/demo-main');
+  await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nombre y apellido').fill('Persona Nueva');
+  await dialog.getByLabel('Email *').fill('nueva@example.com');
+  await fillRecord(dialog);
+  await dialog
+    .getByLabel('¿Participaste en un Manos a la Obra anterior? *')
+    .selectOption('yes');
+  await dialog
+    .getByRole('combobox', { name: 'Última edición' })
+    .selectOption('2026');
+  await dialog
+    .locator('select[name="previousKnownZone"]')
+    .selectOption({ index: 1 });
+  const zone = await dialog
+    .locator('select[name="previousKnownZone"]')
+    .inputValue();
+  await next(dialog);
+  await dialog
+    .getByLabel('¿Es tu primera experiencia')
+    .selectOption('Ya participé antes');
+  await next(dialog);
+  await dialog.getByLabel('Guardar mis datos en una cuenta').check();
+  await expect(dialog.getByLabel('Crear una cuenta')).toBeChecked();
+  await dialog.getByLabel('Contraseña *').fill('una-clave-segura');
+  await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
+  await dialog
+    .getByRole('button', { name: 'Crear mi cuenta e inscribirme' })
+    .click();
+  await expect(dialog.getByText('Tu inscripción fue recibida.')).toBeVisible();
+  await expect(dialog).toContainText('Tu cuenta quedó lista');
+  await dialog.getByRole('button', { name: 'Listo', exact: true }).click();
+  // The inscription is linked to the new account.
+  await expect(
+    page.getByText('Ya te inscribiste con tu cuenta.'),
+  ).toBeVisible();
+  // The next activity only asks to review the saved record.
+  await page.goto('/activities/demo-10');
+  await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
+  const review = dialog.locator('.record-review');
+  await expect(review).toContainText('Persona Nueva');
+  await expect(review).toContainText('30123456 · 06/07/2002');
+  await expect(
+    dialog.getByLabel('Guardar mis datos en una cuenta'),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // The reported edition joined the account history.
+  await page.goto('/account#datos');
+  await expect(
+    page.locator('.zone-history li').filter({ hasText: '2026' }),
+  ).toContainText(zone);
+  expect(errors).toEqual([]);
+});
+
+test('an existing account can sign in from the form without losing the answers', async ({
+  page,
+}) => {
+  const nav = page.getByRole('navigation');
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+  await page.getByLabel('Nombre y apellido').fill('Persona Existente');
+  await page.getByLabel('Email').fill('existente@example.com');
+  await page.getByLabel('Contraseña').fill('una-clave-segura');
+  await page.getByRole('button', { name: 'Crear mi cuenta' }).click();
+  await nav.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await page.goto('/activities/demo-10');
+  await page.getByRole('button', { name: 'Inscribirme', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nombre y apellido').fill('Persona Existente');
+  await dialog.getByLabel('Email *').fill('existente@example.com');
+  await fillRecord(dialog);
+  await next(dialog);
+  await dialog.getByLabel('Guardar mis datos en una cuenta').check();
+  await dialog.getByLabel('Contraseña *').fill('una-clave-segura');
+  await dialog.getByLabel('Autorizo al Equipo de Inscripciones').check();
+  await dialog
+    .getByRole('button', { name: 'Crear mi cuenta e inscribirme' })
+    .click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Si ya tenés una cuenta con este email',
+  );
+  await dialog.getByLabel('Ya tengo una cuenta').check();
+  await dialog.getByLabel('Contraseña *').fill('una-clave-segura');
+  await dialog.getByRole('button', { name: 'Ingresar e inscribirme' }).click();
+  await expect(dialog.getByText('Tu inscripción fue recibida.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Listo', exact: true }).click();
+  await expect(
+    page.getByText('Ya te inscribiste con tu cuenta.'),
+  ).toBeVisible();
+  // The record typed in the form is now the account's.
+  await page.goto('/account#datos');
+  await expect(page.getByLabel('DNI')).toHaveValue('30123456');
+});
+
 test('create custom form, visibility, manual closure and persistence', async ({
   page,
 }) => {

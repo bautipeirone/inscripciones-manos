@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,11 +25,14 @@ import {
   normalizeParticipant,
   status,
   validateParticipant,
+  validatePassword,
   validateProfile,
   type Event,
   type ParticipantSnapshot,
   type Profile,
+  type RegistrationInput,
 } from './domain';
+import { ConvexError } from 'convex/values';
 import { Modal, errorMessage } from './ui';
 import { ATTACHMENT_ACCEPT, validateAttachments } from './attachments';
 import { signInUrl } from './Account';
@@ -42,6 +51,8 @@ const stepLabels: Record<Step, string> = {
   confirm: 'Confirmar',
 };
 type Review = Profile & { participant: ParticipantSnapshot };
+// People without an account can create one, or sign in, as they submit.
+type AccountChoice = 'none' | 'signUp' | 'signIn';
 
 function readDetails(form: FormData, withHistory: boolean): Review {
   return {
@@ -85,9 +96,15 @@ export function RegistrationForm({
   const [error, setError] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const index = steps.indexOf(step);
+  // Decided when the form opens: signing in from the form keeps its layout.
+  const [anonymous] = useState(!account);
   // People without an account report their earlier editions; accounts
   // already have their history.
-  const withHistory = !account;
+  const withHistory = anonymous;
+  const [accountChoice, setAccountChoice] = useState<AccountChoice>('none');
+  // An account created or entered from this form, before it is loaded.
+  const [pending, setPending] = useState<RegistrationInput | null>(null);
+  const joining = anonymous && !account && accountChoice !== 'none';
 
   const reviewForm = () => {
     const details = readDetails(new FormData(formRef.current!), withHistory);
@@ -140,34 +157,71 @@ export function RegistrationForm({
     }
   };
 
-  const submit = async () => {
-    // Earlier steps can change after the review, through «Editar».
-    if (!steps.every(check)) return;
-    const form = new FormData(formRef.current!);
+  const send = async (input: RegistrationInput) => {
     setBusy(true);
     setError('');
     try {
-      const result = await data.register(
-        {
-          eventId: event._id,
-          ...readDetails(form, withHistory),
-          answers: Object.fromEntries(
-            event.questions.map((q) => [
-              q.id,
-              String(form.get(`answer-${q.id}`) ?? ''),
-            ]),
-          ),
-          consent: form.get('consent') === 'on',
-          website: String(form.get('website') ?? ''),
-        },
-        files,
-      );
+      const result = await data.register(input, files);
       setApprovalRequired(result.approvalRequired);
       setDone(true);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setBusy(false);
+    }
+  };
+  // The inscription waits for the new session, so it is linked to the
+  // account and saves the record there.
+  useEffect(() => {
+    if (!pending || !account || data.loading) return;
+    setPending(null);
+    void send(pending);
+  }, [pending, account, data.loading]);
+
+  const submit = async () => {
+    // Earlier steps can change after the review, through «Editar».
+    if (!steps.every(check)) return;
+    const form = new FormData(formRef.current!);
+    const input: RegistrationInput = {
+      eventId: event._id,
+      ...readDetails(form, withHistory),
+      answers: Object.fromEntries(
+        event.questions.map((q) => [
+          q.id,
+          String(form.get(`answer-${q.id}`) ?? ''),
+        ]),
+      ),
+      consent: form.get('consent') === 'on',
+      website: String(form.get('website') ?? ''),
+    };
+    if (!joining) return await send(input);
+    const password = String(form.get('password') ?? '');
+    setError('');
+    try {
+      if (accountChoice === 'signUp') validatePassword(password);
+    } catch (err) {
+      return setError(errorMessage(err));
+    }
+    setBusy(true);
+    try {
+      if (accountChoice === 'signUp')
+        await data.participantSignUp({
+          name: input.name,
+          email: input.email,
+          password,
+        });
+      else await data.participantSignIn(input.email, password);
+      setPending(input);
+    } catch (err) {
+      setBusy(false);
+      // Auth errors are deliberately vague; show validation details only.
+      setError(
+        err instanceof ConvexError && typeof err.data === 'string'
+          ? err.data
+          : accountChoice === 'signUp'
+            ? 'No pudimos crear la cuenta. Si ya tenés una cuenta con este email, elegí «Ya tengo una cuenta» e ingresá tu contraseña.'
+            : 'No pudimos iniciar sesión. Revisá el email, la contraseña y tu conexión.',
+      );
     }
   };
 
@@ -206,6 +260,12 @@ export function RegistrationForm({
           <p className="muted">
             Guardá estos datos. El equipo podrá contactarte con más información.
           </p>
+          {anonymous && account && (
+            <p className="notice">
+              Tu cuenta quedó lista con tus datos: la próxima vez solo vas a
+              tener que revisarlos.
+            </p>
+          )}
           {account && (
             <p className="muted">
               Podés consultar tus inscripciones y su estado en{' '}
@@ -277,7 +337,7 @@ export function RegistrationForm({
         )}
 
         <FormStep name="details" current={step}>
-          {account ? (
+          {!anonymous ? (
             <p className="muted small">
               {recordComplete
                 ? 'Los cambios se guardan en tu cuenta para las próximas inscripciones.'
@@ -382,7 +442,7 @@ export function RegistrationForm({
           {review && (
             <RecordReview
               review={review}
-              account={!!account}
+              account={!anonymous}
               onEdit={() => {
                 setEditing(true);
                 show('details');
@@ -437,6 +497,13 @@ export function RegistrationForm({
               <input name="website" tabIndex={-1} autoComplete="off" />
             </label>
           </div>
+          {anonymous && (
+            <AccountFields
+              choice={accountChoice}
+              onChange={setAccountChoice}
+              signedIn={!!account}
+            />
+          )}
           <label className="checkbox-label">
             <input type="checkbox" name="consent" required />
             <span>
@@ -472,9 +539,13 @@ export function RegistrationForm({
             >
               {busy
                 ? 'Guardando inscripción…'
-                : event.requireApproval
-                  ? 'Enviar mi solicitud'
-                  : 'Confirmar mi inscripción'}
+                : joining
+                  ? accountChoice === 'signUp'
+                    ? 'Crear mi cuenta e inscribirme'
+                    : 'Ingresar e inscribirme'
+                  : event.requireApproval
+                    ? 'Enviar mi solicitud'
+                    : 'Confirmar mi inscripción'}
               <ArrowRight size={18} />
             </button>
           ) : (
@@ -577,5 +648,82 @@ function RecordReview({
         )}
       </dl>
     </section>
+  );
+}
+
+function AccountFields({
+  choice,
+  onChange,
+  signedIn,
+}: {
+  choice: AccountChoice;
+  onChange: (choice: AccountChoice) => void;
+  signedIn: boolean;
+}) {
+  if (signedIn)
+    return (
+      <p className="notice">
+        Ya ingresaste a tu cuenta: la inscripción quedará vinculada a ella.
+      </p>
+    );
+  const signUp = choice === 'signUp';
+  return (
+    <fieldset className="form-group account-fields">
+      <legend>
+        Cuenta <span className="optional">(opcional)</span>
+      </legend>
+      <label className="checkbox-label">
+        <input
+          type="checkbox"
+          checked={choice !== 'none'}
+          onChange={(e) => onChange(e.target.checked ? 'signUp' : 'none')}
+        />
+        <span>
+          Guardar mis datos en una cuenta para no volver a completarlos.
+        </span>
+      </label>
+      {choice !== 'none' && (
+        <>
+          <div className="account-choice">
+            <label className="checkbox-label">
+              <input
+                type="radio"
+                name="accountChoice"
+                checked={signUp}
+                onChange={() => onChange('signUp')}
+              />
+              <span>Crear una cuenta</span>
+            </label>
+            <label className="checkbox-label">
+              <input
+                type="radio"
+                name="accountChoice"
+                checked={!signUp}
+                onChange={() => onChange('signIn')}
+              />
+              <span>Ya tengo una cuenta</span>
+            </label>
+          </div>
+          <label>
+            Contraseña *
+            <input
+              // Remounted per choice, so the browser offers the right kind.
+              key={choice}
+              name="password"
+              type="password"
+              autoComplete={signUp ? 'new-password' : 'current-password'}
+              required
+              minLength={signUp ? 8 : undefined}
+              maxLength={128}
+            />
+            <small>
+              {signUp
+                ? 'Al menos 8 caracteres. La cuenta usa el email que ingresaste.'
+                : 'Ingresás con el email que pusiste en tus datos.'}
+            </small>
+          </label>
+        </>
+      )}
+    </fieldset>
   );
 }
