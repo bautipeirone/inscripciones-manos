@@ -2295,8 +2295,16 @@ tr:last-child td {
 .email-status {
   margin: 0 0 20px;
 }
-.email-status .status {
-  gap: 4px;
+.verified-mark {
+  margin-left: 8px;
+  color: #166534;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Sits the check on the text baseline, like a glyph. */
+.verified-mark svg {
+  vertical-align: -0.125em;
+  margin-right: 3px;
 }
 .email-status p {
   margin: 0 0 10px;

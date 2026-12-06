@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, MailCheck } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { useData } from './data';
 import {
   normalizeEmail,
@@ -47,21 +47,27 @@ function useResend() {
   return { busy, resend, feedback };
 }
 
-// Under the account heading: whether the login address is verified.
+// Follows the login address in the account heading once it is verified.
+export function VerifiedMark() {
+  const data = useData();
+  if (!data.emailVerification || !data.account?.emailVerified) return null;
+  return (
+    <span className="verified-mark">
+      <Check size={15} strokeWidth={2.5} aria-hidden="true" />
+      verificado
+    </span>
+  );
+}
+
+// Under the account heading, while the login address is unverified.
 export function EmailStatus() {
   const data = useData();
   const account = data.account!;
   const { busy, resend, feedback } = useResend();
   if (!data.emailVerification || account.emailVerified === undefined)
     return null;
-  if (account.emailVerified)
-    return (
-      <p className="email-status">
-        <span className="status status-open">
-          <MailCheck size={14} aria-hidden="true" /> Email verificado
-        </span>
-      </p>
-    );
+  // A verified address is marked inline next to it (see VerifiedMark).
+  if (account.emailVerified) return null;
   return (
     <div className="notice email-status">
       <p>

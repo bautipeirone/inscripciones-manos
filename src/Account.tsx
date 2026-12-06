@@ -3,7 +3,11 @@ import { ArrowRight, CalendarDays, Check, MapPin, Trash2 } from 'lucide-react';
 import { ConvexError } from 'convex/values';
 import { useData } from './data';
 import { PasswordRecovery } from './PasswordRecovery';
-import { AccountEmailPanel, EmailStatus } from './EmailVerification';
+import {
+  AccountEmailPanel,
+  EmailStatus,
+  VerifiedMark,
+} from './EmailVerification';
 import {
   activityEnd,
   activityKind,
@@ -260,7 +264,8 @@ function AccountHome({ now }: { now: number }) {
     <main className="container page-section">
       <h1>Mi cuenta</h1>
       <p className="page-description">
-        Ingresaste con <strong>{data.account!.accountEmail}</strong>.
+        Ingresaste con <strong>{data.account!.accountEmail}</strong>
+        <VerifiedMark />
       </p>
       <EmailStatus />
       <div
