@@ -13,6 +13,7 @@ import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import workpoolTest from '@convex-dev/workpool/test';
 import schema from '../convex/schema';
 import { api } from '../convex/_generated/api';
+import { participant } from './fixtures';
 
 const modules = import.meta.glob('../convex/**/*.ts');
 // Emails go through the Resend component's batching queue.
@@ -256,7 +257,8 @@ describe('account email verification', () => {
       eventId,
       name: 'Ana Pérez',
       email: 'otro.contacto@example.com',
-      phone: '',
+      phone: '341 555-1111',
+      participant,
       answers: {},
       consent: true,
       website: '',

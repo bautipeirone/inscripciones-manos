@@ -73,9 +73,17 @@ export function SiteFooter() {
         >
           <div className="prose">
             <p>
-              Guardamos tu nombre, email, teléfono (si lo compartís) y las
-              respuestas que enviás para organizar la actividad a la que te
-              inscribís.
+              Para inscribirte guardamos tu nombre, email, teléfono, DNI, fecha
+              de nacimiento y contacto de emergencia. Si los completás, también
+              guardamos tu restricción alimentaria, tus estudios, cómo conociste
+              el Manos y si participaste en ediciones anteriores, junto con las
+              respuestas a las preguntas de cada actividad.
+            </p>
+            <p>
+              Usamos estos datos para organizar la actividad a la que te
+              inscribís. La restricción alimentaria sirve para prever la comida,
+              y tu contacto de emergencia se usa solo ante una emergencia
+              durante la actividad.
             </p>
             <p>
               También guardamos los documentos que adjuntás, como comprobantes
@@ -83,18 +91,20 @@ export function SiteFooter() {
               eliminan junto con la inscripción.
             </p>
             <p>
-              La cuenta es opcional. Si creás una, guardamos tu email de acceso,
-              tu contraseña cifrada y los datos que elijas completar: nombre,
-              teléfono, estudios, contacto de emergencia y los barrios a los que
-              fuiste. Las inscripciones que hacés con tu cuenta forman tu
-              historial, y el equipo usa estos datos para organizar los grupos
-              de cada barrio.
+              La cuenta es opcional y podés crearla desde el mismo formulario.
+              Si tenés una, guardamos tu email de acceso, tu contraseña cifrada,
+              tu ficha y los barrios a los que fuiste, para que en la próxima
+              inscripción solo tengas que revisar tus datos. Las inscripciones
+              que hacés con tu cuenta forman tu historial, y el equipo usa estos
+              datos para organizar los grupos de cada barrio.
             </p>
             <p>
               Solo el Equipo de Inscripciones puede consultar las inscripciones.
+              Cada inscripción conserva los datos que enviaste en ese momento.
               Usamos tu email para evitar registros duplicados en una misma
-              actividad. El equipo puede ver tus inscripciones anteriores para
-              organizar las actividades. No mostramos públicamente tus datos.
+              actividad. Para organizar las actividades, el equipo puede ver tus
+              otras inscripciones hechas con la misma cuenta, el mismo DNI o el
+              mismo email. No mostramos públicamente tus datos.
             </p>
             <p>
               Si necesitás corregir o eliminar una inscripción, contactá al

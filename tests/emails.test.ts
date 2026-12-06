@@ -11,6 +11,7 @@ import { emptyRegistrationEmail } from '../src/registrationEmail';
 import type { EventInput } from '../src/domain';
 import type { Id } from '../convex/_generated/dataModel';
 
+import { participant } from './fixtures';
 const modules = import.meta.glob('../convex/**/*.ts');
 const date = Date.parse('2026-10-01T12:00:00-03:00');
 const event: EventInput = {
@@ -40,6 +41,7 @@ const details = {
   name: 'Persona de prueba',
   email: 'persona@example.com',
   phone: '351 1234567',
+  participant,
   answers: { experience: 'Primera vez' },
   consent: true,
   website: '',
@@ -283,7 +285,6 @@ describe('inscription confirmation emails', () => {
     await participant.mutation(api.registrations.submit, {
       eventId,
       ...details,
-      saveProfile: true,
     });
     await participant.mutation(api.registrations.submit, {
       eventId,

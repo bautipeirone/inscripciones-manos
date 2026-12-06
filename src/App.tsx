@@ -74,7 +74,7 @@ export default function App() {
           now={now}
           onSignedIn={navigate}
         />
-      ) : match && data.loading ? (
+      ) : match && data.loading && !event ? (
         <main className="container page-section" role="status">
           Cargando actividad…
         </main>
@@ -301,7 +301,12 @@ function ActivityDetail({ event, now }: { event: Event; now: number }) {
               )}
             </dl>
             <div className="activity-signup">
-              {own ? (
+              {/* The session is loading; the form must know who opens it. */}
+              {data.loading ? (
+                <button className="button full-width" disabled>
+                  Cargando…
+                </button>
+              ) : own ? (
                 <>
                   <p className="registered-note">
                     <Check size={16} aria-hidden="true" />

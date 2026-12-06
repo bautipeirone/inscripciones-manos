@@ -44,11 +44,44 @@ export const registrationEmailFields = {
     v.object({ name: v.string(), whatsapp: v.string(), email: v.string() }),
   ),
 };
+const emergencyContactValidator = v.object({
+  name: v.string(),
+  relationship: v.string(),
+  phone: v.string(),
+});
+const academicStatusValidator = v.union(
+  v.literal('studying'),
+  v.literal('graduated'),
+  v.literal('none'),
+);
+// Details of the participant record ("ficha") that are never required.
+const optionalParticipantFields = {
+  dietaryRestriction: v.optional(v.string()),
+  academicStatus: v.optional(academicStatusValidator),
+  career: v.optional(v.string()),
+  institution: v.optional(v.string()),
+  referralSource: v.optional(v.string()),
+};
+// The record as it was when an inscription was submitted.
+export const participantValidator = v.object({
+  dni: v.string(),
+  birthDate: v.string(),
+  emergencyContact: emergencyContactValidator,
+  ...optionalParticipantFields,
+  previousParticipation: v.optional(
+    v.union(
+      v.literal('none'),
+      v.object({ edition: v.number(), zone: v.string() }),
+    ),
+  ),
+});
 export const registrationFields = {
   eventId: v.id('events'),
   name: v.string(),
   email: v.string(),
   phone: v.string(),
+  // Optional so forms opened before the record existed get a clear error.
+  participant: v.optional(participantValidator),
   answers: v.record(v.string(), v.string()),
   consent: v.boolean(),
   website: v.string(),
@@ -102,11 +135,10 @@ export const profileUpdateFields = {
   phone: v.string(),
 };
 export const profileDetailFields = {
-  career: v.optional(v.string()),
-  graduated: v.optional(v.boolean()),
-  emergencyContact: v.optional(
-    v.object({ name: v.string(), relationship: v.string(), phone: v.string() }),
-  ),
+  dni: v.optional(v.string()),
+  birthDate: v.optional(v.string()),
+  emergencyContact: v.optional(emergencyContactValidator),
+  ...optionalParticipantFields,
 };
 export const zoneStatus = v.union(
   v.literal('requested'),
@@ -151,6 +183,8 @@ export default defineSchema({
     // No longer read; cleared when the profile is saved.
     email: v.optional(v.string()),
     ...profileDetailFields,
+    // Before the academic status: whether someone with a career graduated.
+    graduated: v.optional(v.boolean()),
   }).index('by_user', ['userId']),
   // Pending email verification links. `verify` proves the account address;
   // `change` moves the account to `email` once followed. Only a SHA-256 hash
@@ -204,6 +238,8 @@ export default defineSchema({
   registrations: defineTable({
     eventId: v.id('events'),
     ...profileFields,
+    // Absent in inscriptions made before the participant record existed.
+    participant: v.optional(participantValidator),
     answers: v.record(v.string(), v.string()),
     consent: v.boolean(),
     attachments: v.optional(v.array(attachmentValidator)),
@@ -215,5 +251,6 @@ export default defineSchema({
     .index('by_event', ['eventId'])
     .index('by_event_email', ['eventId', 'email'])
     .index('by_email', ['email'])
+    .index('by_dni', ['participant.dni'])
     .index('by_user_event', ['userId', 'eventId']),
 });

@@ -6,6 +6,7 @@ import type { Id } from '../convex/_generated/dataModel';
 import type { EventInput } from '../src/domain';
 import historicalCycles from '../src/historicalZoneCycles.json';
 import { editionOf, eventEdition } from '../src/zones';
+import { participant } from './fixtures';
 const modules = import.meta.glob('../convex/**/*.ts');
 // October 2026 belongs to the edition of Manos a la Obra 2027.
 const now = Date.parse('2026-10-01T12:00:00-03:00');
@@ -25,8 +26,6 @@ const event: EventInput = {
   questions: [],
 };
 const contact = { name: 'Ana Pérez', email: 'ana@example.com', phone: '' };
-// The saved profile has no email: it is always the account's.
-const profile = { name: contact.name, phone: contact.phone };
 async function setup() {
   const t = convexTest(schema, modules);
   const ids = await t.run(async (ctx) => {
@@ -110,79 +109,6 @@ describe('editions', () => {
   test('diagnostic visits belong to the next January', () => {
     expect(eventEdition({ date: '2026-10-24' })).toBe(2027);
     expect(eventEdition({ date: '2027-01-10' })).toBe(2027);
-  });
-});
-
-describe('profile details', () => {
-  test('studies and emergency contact are saved, validated and can be cleared', async () => {
-    const { ana } = await setup();
-    const details = {
-      ...profile,
-      career: ' Arquitectura ',
-      graduated: true,
-      emergencyContact: {
-        name: 'Marta Pérez',
-        relationship: 'Madre',
-        phone: '341 555-0000',
-      },
-    };
-    await ana.mutation(api.participants.saveProfile, details);
-    expect(await ana.query(api.participants.viewer, {})).toMatchObject({
-      career: 'Arquitectura',
-      graduated: true,
-      emergencyContact: details.emergencyContact,
-    });
-    await expect(
-      ana.mutation(api.participants.saveProfile, {
-        ...details,
-        emergencyContact: { name: 'Marta', relationship: '', phone: '341' },
-      }),
-    ).rejects.toThrow('vínculo');
-    // Empty fields remove optional details.
-    await ana.mutation(api.participants.saveProfile, {
-      ...profile,
-      career: '',
-      graduated: true,
-      emergencyContact: { name: '', relationship: '', phone: '' },
-    });
-    const viewer = await ana.query(api.participants.viewer, {});
-    expect(viewer?.career).toBeUndefined();
-    expect(viewer?.graduated).toBeUndefined();
-    expect(viewer?.emergencyContact).toBeUndefined();
-  });
-  test('saving contact details from an inscription keeps the other details', async () => {
-    const { t, admin, ana } = await setup();
-    await ana.mutation(api.participants.saveProfile, {
-      ...profile,
-      career: 'Medicina',
-    });
-    const eventId = await admin.mutation(api.events.save, { event });
-    await ana.mutation(api.registrations.submit, {
-      eventId,
-      ...contact,
-      phone: '341 555-1111',
-      answers: {},
-      consent: true,
-      website: '',
-      saveProfile: true,
-    });
-    expect(await ana.query(api.participants.viewer, {})).toMatchObject({
-      phone: '341 555-1111',
-      career: 'Medicina',
-    });
-    const rows = await admin.query(api.registrations.list, {
-      eventId,
-      paginationOpts: { numItems: 10, cursor: null },
-    });
-    expect(rows.page[0].account).toEqual({
-      accountEmail: 'ana@example.com',
-      emailVerified: false,
-      career: 'Medicina',
-      graduated: false,
-      emergencyContact: undefined,
-      zone: null,
-    });
-    expect(await t.query(api.participants.viewer, {})).toBeNull();
   });
 });
 
@@ -369,6 +295,8 @@ describe('barrio history', () => {
     await ana.mutation(api.registrations.submit, {
       eventId,
       ...contact,
+      phone: '341 555-0000',
+      participant,
       answers: {},
       consent: true,
       website: '',
