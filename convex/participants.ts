@@ -7,10 +7,10 @@ import {
   type QueryCtx,
 } from './_generated/server';
 import type { Id } from './_generated/dataModel';
-import { profileDetailFields, profileFields } from './schema';
+import { profileDetailFields, profileUpdateFields } from './schema';
+import { verificationStatus } from './verification';
 import {
   eventSummary,
-  normalizeEmail,
   normalizeProfileDetails,
   validateProfileDetails,
   type Profile,
@@ -23,19 +23,17 @@ export const findProfile = (ctx: QueryCtx, userId: Id<'users'>) =>
     .query('profiles')
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .unique();
-// Updates only the contact details copied into inscriptions.
+// Updates only the contact details copied into inscriptions. The email is
+// always the account's, so it is not saved.
 export async function saveProfileFor(
   ctx: MutationCtx,
   userId: Id<'users'>,
-  input: Profile,
+  input: Omit<Profile, 'email'>,
 ) {
-  const profile = {
-    name: input.name.trim(),
-    email: normalizeEmail(input.email),
-    phone: input.phone.trim(),
-  };
+  const profile = { name: input.name.trim(), phone: input.phone.trim() };
   const existing = await findProfile(ctx, userId);
-  if (existing) await ctx.db.patch(existing._id, profile);
+  if (existing)
+    await ctx.db.patch(existing._id, { ...profile, email: undefined });
   else await ctx.db.insert('profiles', { userId, ...profile });
 }
 export const viewer = query({
@@ -48,18 +46,19 @@ export const viewer = query({
     // Until the participant saves a profile, prefill from the sign-up data.
     const profile = await findProfile(ctx, userId);
     return {
-      accountEmail: user.email ?? '',
       name: profile?.name ?? user.name ?? '',
-      email: profile?.email ?? user.email ?? '',
+      // The login address is also the contact address.
+      email: user.email ?? '',
       phone: profile?.phone ?? '',
       career: profile?.career,
       graduated: profile?.graduated,
       emergencyContact: profile?.emergencyContact,
+      ...(await verificationStatus(ctx, user)),
     };
   },
 });
 export const saveProfile = mutation({
-  args: { ...profileFields, ...profileDetailFields },
+  args: { ...profileUpdateFields, ...profileDetailFields },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new ConvexError('Ingresá a tu cuenta.');
@@ -73,6 +72,7 @@ export const saveProfile = mutation({
     // Explicit undefined values clear optional details the person removed.
     if (existing)
       await ctx.db.patch(existing._id, {
+        email: undefined,
         career: undefined,
         graduated: undefined,
         emergencyContact: undefined,

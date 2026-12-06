@@ -539,6 +539,10 @@ textarea:focus {
   outline-offset: 1px;
   border-color: var(--brand-dark);
 }
+input[readonly] {
+  background: #f3f4f6;
+  color: #4b5563;
+}
 input::placeholder,
 textarea::placeholder {
   color: #6b7280;
@@ -2291,4 +2295,24 @@ tr:last-child td {
   .registration-email-preview {
     position: static;
   }
+}
+.email-status {
+  margin: 16px 0 24px;
+}
+.verified-mark {
+  margin-left: 8px;
+  color: #166534;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Sits the check on the text baseline, like a glyph. */
+.verified-mark svg {
+  vertical-align: -0.125em;
+  margin-right: 3px;
+}
+.email-status p {
+  margin: 0 0 10px;
+}
+.notice .saved-note:empty {
+  display: none;
 }

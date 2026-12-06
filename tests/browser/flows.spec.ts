@@ -288,9 +288,11 @@ test('participant accounts prefill inscriptions and keep a personal history', as
   await expect(dialog.getByLabel('Nombre y apellido')).toHaveValue(
     'Participante Demo',
   );
+  // Inscriptions made with an account always use its email.
   await expect(dialog.getByLabel('Email *')).toHaveValue(
     'participante@example.com',
   );
+  await expect(dialog.getByLabel('Email *')).not.toBeEditable();
   await dialog.getByRole('textbox', { name: 'Teléfono' }).fill('341 555-0000');
   await dialog
     .getByLabel('¿Es tu primera experiencia')
@@ -322,6 +324,7 @@ test('participant accounts prefill inscriptions and keep a personal history', as
   await expect(
     page.getByRole('textbox', { name: 'Teléfono (opcional)' }),
   ).toHaveValue('341 555-0000');
+  await expect(page.getByLabel('Email de contacto')).toHaveCount(0);
   await page.getByLabel('Nombre y apellido').fill('Participante Actualizada');
   await page.getByRole('button', { name: 'Guardar mis datos' }).click();
   await expect(page.getByText('Datos guardados.')).toBeVisible();

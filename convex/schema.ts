@@ -96,6 +96,11 @@ export const profileFields = {
   email: v.string(),
   phone: v.string(),
 };
+// What a participant saves in their profile: their email is the account's.
+export const profileUpdateFields = {
+  name: v.string(),
+  phone: v.string(),
+};
 export const profileDetailFields = {
   career: v.optional(v.string()),
   graduated: v.optional(v.boolean()),
@@ -141,9 +146,24 @@ export default defineSchema({
   // Personal details a participant saves to prefill inscription forms.
   profiles: defineTable({
     userId: v.id('users'),
-    ...profileFields,
+    ...profileUpdateFields,
+    // Legacy contact email, from before the account email was the only one.
+    // No longer read; cleared when the profile is saved.
+    email: v.optional(v.string()),
     ...profileDetailFields,
   }).index('by_user', ['userId']),
+  // Pending email verification links. `verify` proves the account address;
+  // `change` moves the account to `email` once followed. Only a SHA-256 hash
+  // of the token is stored, set when the email is sent.
+  emailVerifications: defineTable({
+    userId: v.id('users'),
+    email: v.string(),
+    kind: v.union(v.literal('verify'), v.literal('change')),
+    tokenHash: v.optional(v.string()),
+    expiresAt: v.optional(v.number()),
+  })
+    .index('by_user', ['userId'])
+    .index('by_token', ['tokenHash']),
   // Editions (named after their January) that share a set of barrios.
   zoneCycles: defineTable({ startYear: v.number(), endYear: v.number() }).index(
     'by_start',

@@ -84,11 +84,11 @@ export function SiteFooter() {
             </p>
             <p>
               La cuenta es opcional. Si creás una, guardamos tu email de acceso,
-              tu contraseña cifrada y los datos que elijas completar: contacto,
-              estudios, contacto de emergencia y los barrios a los que fuiste.
-              Las inscripciones que hacés con tu cuenta forman tu historial, y
-              el equipo usa estos datos para organizar los grupos de cada
-              barrio.
+              tu contraseña cifrada y los datos que elijas completar: nombre,
+              teléfono, estudios, contacto de emergencia y los barrios a los que
+              fuiste. Las inscripciones que hacés con tu cuenta forman tu
+              historial, y el equipo usa estos datos para organizar los grupos
+              de cada barrio.
             </p>
             <p>
               Solo el Equipo de Inscripciones puede consultar las inscripciones.

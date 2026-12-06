@@ -12,6 +12,7 @@ import {
   type ActionCtx,
 } from './_generated/server';
 import { resendClient } from './emails';
+import { emailConfigured } from './verification';
 import {
   normalizeEmail,
   validateEmail,
@@ -115,6 +116,14 @@ export const signIn = action({
   },
   handler: async (ctx, args): Promise<SignInResult> => {
     const flow = args.params?.flow;
+    if (args.provider === 'password' && flow === 'signUp') {
+      const result = await runConvexSignIn(ctx, args);
+      // Only reached when the account was created. Sending never blocks it.
+      await ctx.runMutation(internal.verification.afterSignUp, {
+        email: normalizeEmail(String(args.params.email)),
+      });
+      return result;
+    }
     if (
       args.provider !== 'password' ||
       (flow !== 'reset' && flow !== 'reset-verification')
@@ -131,11 +140,7 @@ export const signIn = action({
       throw new ConvexError((error as Error).message);
     }
     if (flow === 'reset') {
-      if (
-        !process.env.SITE_URL?.trim() ||
-        !process.env.EMAIL_FROM?.trim() ||
-        !process.env.RESEND_API_KEY?.trim()
-      )
+      if (!emailConfigured())
         throw new ConvexError(
           'La recuperación por correo no está disponible en este momento.',
         );
