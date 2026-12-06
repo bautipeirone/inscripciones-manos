@@ -377,10 +377,21 @@ export function RegistrationForm({
                 required
                 maxLength={254}
                 defaultValue={account?.email}
+                readOnly={!!account}
                 placeholder="vos@ejemplo.com"
               />
               <small>
-                Usá el mismo email para evitar inscripciones repetidas.
+                {account ? (
+                  <>
+                    Es el email de tu cuenta. Podés cambiarlo en{' '}
+                    <a className="text-link" href="/account#datos">
+                      Mi cuenta
+                    </a>
+                    .
+                  </>
+                ) : (
+                  'Usá el mismo email para evitar inscripciones repetidas.'
+                )}
               </small>
             </label>
             <label>

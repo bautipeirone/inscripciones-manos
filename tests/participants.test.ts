@@ -40,6 +40,7 @@ const contact = {
   email: 'ana@example.com',
   phone: '341 555-1111',
 };
+const { email: _email, ...profile } = contact;
 const submission = {
   ...contact,
   participant,
@@ -155,7 +156,7 @@ describe('participant record in the account', () => {
   test('is saved normalized and validated, and empty details are cleared', async () => {
     const { ana } = await setup();
     const record = {
-      ...contact,
+      ...profile,
       dni: '30.123.456',
       birthDate: '2002-07-06',
       emergencyContact: participant.emergencyContact,
@@ -175,7 +176,7 @@ describe('participant record in the account', () => {
       ana.mutation(api.participants.saveProfile, { ...record, dni: '12' }),
     ).rejects.toThrow('DNI');
     await ana.mutation(api.participants.saveProfile, {
-      ...contact,
+      ...profile,
       dni: '',
       career: '',
       emergencyContact: { name: '', relationship: '', phone: '' },
@@ -284,7 +285,7 @@ describe('participant record in inscriptions', () => {
     // The form sends the whole record, so details left out are cleared.
     const viewer = await ana.query(api.participants.viewer, {});
     expect(viewer).toMatchObject({
-      ...contact,
+      ...profile,
       dni: participant.dni,
       birthDate: participant.birthDate,
       emergencyContact: participant.emergencyContact,
@@ -294,7 +295,7 @@ describe('participant record in inscriptions', () => {
     expect(viewer?.referralSource).toBeUndefined();
     const { previousParticipation: _, ...record } = participant;
     await ana.mutation(api.participants.saveProfile, {
-      ...contact,
+      ...profile,
       ...record,
       emergencyContact: {
         name: 'Otra persona',

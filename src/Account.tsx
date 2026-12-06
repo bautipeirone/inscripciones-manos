@@ -5,6 +5,11 @@ import { useData } from './data';
 import { PasswordRecovery } from './PasswordRecovery';
 import { ParticipantFields, readParticipantFields } from './ParticipantFields';
 import {
+  AccountEmailPanel,
+  EmailStatus,
+  VerifiedMark,
+} from './EmailVerification';
+import {
   activityEnd,
   activityKind,
   activityUrl,
@@ -195,6 +200,11 @@ function AccountAccess({
             />
             {signUp && <small>Al menos 8 caracteres.</small>}
           </label>
+          {signUp && data.emailVerification && (
+            <p className="muted small">
+              Te vamos a enviar un correo para verificar tu email.
+            </p>
+          )}
           {error && (
             <p className="error" role="alert">
               {error}
@@ -255,8 +265,10 @@ function AccountHome({ now }: { now: number }) {
     <main className="container page-section">
       <h1>Mi cuenta</h1>
       <p className="page-description">
-        Ingresaste con <strong>{data.account!.accountEmail}</strong>.
+        Ingresaste con <strong>{data.account!.email}</strong>
+        <VerifiedMark />
       </p>
+      <EmailStatus />
       <div
         className="tab-list"
         role="tablist"
@@ -300,6 +312,7 @@ function AccountHome({ now }: { now: number }) {
         ) : (
           <>
             <ProfileForm />
+            <AccountEmailPanel />
             <ZonePanel />
           </>
         )}
@@ -350,9 +363,10 @@ function ProfileForm() {
       <h2 id="profile-heading">Datos personales</h2>
       <p className="profile-help">
         Con estos datos completamos tus inscripciones, así no los cargás cada
-        vez. Para inscribirte necesitás tu teléfono, DNI, fecha de nacimiento y
-        contacto de emergencia. Solo vos y el Equipo de Inscripciones pueden ver
-        estos datos.
+        vez. Usamos el email de tu cuenta para contactarte. Para inscribirte
+        necesitás tu teléfono, DNI, fecha de nacimiento y contacto de
+        emergencia. Solo vos y el Equipo de Inscripciones pueden ver estos
+        datos.
       </p>
       <form
         onSubmit={async (e) => {
@@ -366,7 +380,6 @@ function ProfileForm() {
           try {
             await data.saveProfile({
               name: text('name'),
-              email: text('email'),
               phone: text('phone'),
               ...readParticipantFields(form),
             });
@@ -380,27 +393,16 @@ function ProfileForm() {
       >
         <fieldset className="form-group">
           <legend>Contacto</legend>
-          <label>
-            Nombre y apellido *
-            <input
-              name="name"
-              autoComplete="name"
-              required
-              minLength={2}
-              maxLength={120}
-              defaultValue={account.name}
-            />
-          </label>
           <div className="form-row">
             <label>
-              Email de contacto *
+              Nombre y apellido *
               <input
-                name="email"
-                type="email"
-                autoComplete="email"
+                name="name"
+                autoComplete="name"
                 required
-                maxLength={254}
-                defaultValue={account.email}
+                minLength={2}
+                maxLength={120}
+                defaultValue={account.name}
               />
             </label>
             <label>

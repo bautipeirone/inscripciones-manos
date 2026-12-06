@@ -45,9 +45,12 @@ async function record(
   input: Submission,
   attachments: StoredAttachment[] = [],
 ) {
-  const event = await validatedEvent(ctx, input);
   // Both submission paths run with the caller's session, if any.
   const userId = await getAuthUserId(ctx);
+  // Signed-in inscriptions always use the account email.
+  const accountEmail = userId && (await ctx.db.get(userId))?.email;
+  if (accountEmail) input = { ...input, email: accountEmail };
+  const event = await validatedEvent(ctx, input);
   const details = {
     name: input.name.trim(),
     email: normalizeEmail(input.email),
@@ -77,7 +80,8 @@ async function record(
   };
   if (existing) {
     // A retry preserves the original answers, documents and approval status.
-    // An existing inscription is never linked to the account: emails are not verified.
+    // An existing inscription is never linked to the account, even when it
+    // used the account email: it may predate the account or its verification.
     for (const file of attachments) await ctx.storage.delete(file.storageId);
     return result;
   }
@@ -102,7 +106,7 @@ async function record(
 async function keepRecord(
   ctx: MutationCtx,
   userId: Id<'users'>,
-  details: Profile,
+  { email: _email, ...details }: Profile,
   { previousParticipation, ...participant }: ParticipantSnapshot,
 ) {
   await saveProfileFor(ctx, userId, { ...details, ...participant });
@@ -211,9 +215,12 @@ async function accountSummary(
   edition: number,
 ) {
   const profile = await findProfile(ctx, userId);
+  const user = await ctx.db.get(userId);
   return {
     dni: profile?.dni,
     birthDate: profile?.birthDate,
+    accountEmail: user?.email,
+    emailVerified: user?.emailVerificationTime !== undefined,
     emergencyContact: profile?.emergencyContact,
     dietaryRestriction: profile?.dietaryRestriction,
     academicStatus: profile ? academicStatusOf(profile) : undefined,

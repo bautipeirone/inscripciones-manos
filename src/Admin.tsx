@@ -414,8 +414,8 @@ function Login() {
             <p>Acceso exclusivo para el Equipo de Inscripciones.</p>
             {data.account && !data.demo && (
               <p className="notice" role="status">
-                Ingresaste como participante con {data.account.accountEmail}.
-                Esta cuenta no tiene acceso a la administración.
+                Ingresaste como participante con {data.account.email}. Esta
+                cuenta no tiene acceso a la administración.
               </p>
             )}
             <form
@@ -921,7 +921,7 @@ function RegistrationList({
     (r) =>
       (`${r.name} ${r.email}`.toLowerCase().includes(query) ||
         (/^\d+$/.test(dniQuery) && !!recordOf(r)?.dni?.includes(dniQuery))) &&
-      (statusFilter === 'all' || (r.status ?? 'accepted') === statusFilter)&&
+      (statusFilter === 'all' || (r.status ?? 'accepted') === statusFilter) &&
       (zone === ALL_ZONES || zoneKey(r) === zone),
   );
   // Groups follow the barrio filter's order, so the list reads the same way.
@@ -1278,7 +1278,13 @@ function RegistrationList({
                 <dl className="response-fields">
                   <div className="response-field-wide">
                     <dt>Email</dt>
-                    <dd>{detail.email}</dd>
+                    <dd>
+                      {detail.email}
+                      {detail.account?.accountEmail === detail.email &&
+                        (detail.account.emailVerified
+                          ? ' · Verificado'
+                          : ' · Sin verificar')}
+                    </dd>
                   </div>
                   <div>
                     <dt>Teléfono</dt>
@@ -1297,8 +1303,19 @@ function RegistrationList({
                         ? 'Se inscribió con su cuenta'
                         : 'Se inscribió sin cuenta'}
                     </dd>
-                    
                   </div>
+                  {detail.account?.accountEmail &&
+                    detail.account.accountEmail !== detail.email && (
+                      <div>
+                        <dt>Email de la cuenta</dt>
+                        <dd>
+                          {detail.account.accountEmail} ·{' '}
+                          {detail.account.emailVerified
+                            ? 'Verificado'
+                            : 'Sin verificar'}
+                        </dd>
+                      </div>
+                    )}
                   {recordOf(detail) && (
                     <RecordDetails registration={detail} event={event} />
                   )}

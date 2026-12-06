@@ -7,13 +7,14 @@ import {
   type QueryCtx,
 } from './_generated/server';
 import type { Doc, Id } from './_generated/dataModel';
-import { profileDetailFields, profileFields } from './schema';
+import { profileDetailFields, profileUpdateFields } from './schema';
+import { verificationStatus } from './verification';
 import {
   academicStatusOf,
   eventSummary,
   normalizeProfileDetails,
   validateProfileDetails,
-  type ProfileDetails,
+  type ProfileUpdate,
 } from '../src/domain';
 
 // Every function here reads the user from the session, never from arguments,
@@ -26,6 +27,7 @@ export const findProfile = (ctx: QueryCtx, userId: Id<'users'>) =>
 // Every detail of the record. Saving clears the ones left out, including the
 // legacy «graduated» flag that the academic status replaces.
 const clearedDetails = {
+  email: undefined,
   dni: undefined,
   birthDate: undefined,
   emergencyContact: undefined,
@@ -40,7 +42,7 @@ const clearedDetails = {
 export async function saveProfileFor(
   ctx: MutationCtx,
   userId: Id<'users'>,
-  profile: ProfileDetails,
+  profile: ProfileUpdate,
 ) {
   const existing = await findProfile(ctx, userId);
   if (existing)
@@ -65,16 +67,17 @@ export const viewer = query({
     } = profile ?? ({} as Partial<Doc<'profiles'>>);
     return {
       ...details,
-      accountEmail: user.email ?? '',
       name: profile?.name ?? user.name ?? '',
-      email: profile?.email ?? user.email ?? '',
+      // The login address is also the contact address.
+      email: user.email ?? '',
       phone: profile?.phone ?? '',
       academicStatus: profile ? academicStatusOf(profile) : undefined,
+      ...(await verificationStatus(ctx, user)),
     };
   },
 });
 export const saveProfile = mutation({
-  args: { ...profileFields, ...profileDetailFields },
+  args: { ...profileUpdateFields, ...profileDetailFields },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new ConvexError('Ingresá a tu cuenta.');

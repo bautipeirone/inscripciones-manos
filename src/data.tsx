@@ -5,7 +5,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useConvex, useConvexAuth, useMutation, useQuery } from 'convex/react';
+import {
+  useAction,
+  useConvex,
+  useConvexAuth,
+  useMutation,
+  useQuery,
+} from 'convex/react';
 import { useAuthActions, useAuthToken } from '@convex-dev/auth/react';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
@@ -65,10 +71,11 @@ import {
   type EventInput,
   type HistoryEntry,
   type PersonInfo,
-  type ProfileDetails,
+  type ProfileUpdate,
   type Registration,
   type RegistrationInput,
   type RegistrationResult,
+  type VerificationResult,
 } from './domain';
 import {
   prepareRegistrationEmail,
@@ -78,6 +85,14 @@ import {
 export type PasswordRecoveryActions = {
   request: (email: string) => Promise<void>;
   confirm: (email: string, code: string, newPassword: string) => Promise<void>;
+};
+
+export type EmailVerificationActions = {
+  // Sends a new link and returns the address it went to.
+  resend: () => Promise<string>;
+  confirm: (token: string) => Promise<VerificationResult>;
+  requestChange: (email: string, password: string) => Promise<void>;
+  cancelChange: () => Promise<void>;
 };
 
 type Data = {
@@ -97,8 +112,10 @@ type Data = {
     password: string;
   }) => Promise<void>;
   passwordRecovery: PasswordRecoveryActions | null;
+  // Absent in the demo, which sends no emails.
+  emailVerification: EmailVerificationActions | null;
   signOut: () => Promise<void>;
-  saveProfile: (profile: ProfileDetails) => Promise<void>;
+  saveProfile: (profile: ProfileUpdate) => Promise<void>;
   // The participant's barrio for the current cycle and their history.
   zone: ParticipantZoneOverview | null | undefined;
   requestZone: (zoneId: string) => Promise<void>;
@@ -183,6 +200,10 @@ export function LiveData({ children }: { children: ReactNode }) {
   const update = useMutation(api.events.setAvailability);
   const submit = useMutation(api.registrations.submit);
   const saveProfile = useMutation(api.participants.saveProfile);
+  const resendVerification = useMutation(api.verification.resend);
+  const confirmVerification = useAction(api.verification.confirm);
+  const requestEmailChange = useAction(api.verification.requestEmailChange);
+  const cancelEmailChange = useMutation(api.verification.cancelEmailChange);
   const requestZone = useMutation(api.zones.request);
   const withdrawZoneRequest = useMutation(api.zones.withdraw);
   const addPastEdition = useMutation(api.zones.addPastEdition);
@@ -250,6 +271,16 @@ export function LiveData({ children }: { children: ReactNode }) {
             });
             if (!signingIn)
               throw new Error('No pudimos cambiar tu contraseña.');
+          },
+        },
+        emailVerification: {
+          resend: async () => (await resendVerification()).email,
+          confirm: (token) => confirmVerification({ token }),
+          requestChange: async (email, password) => {
+            await requestEmailChange({ email, password });
+          },
+          cancelChange: async () => {
+            await cancelEmailChange();
           },
         },
         participantSignUp: async ({ name, email, password }) => {
@@ -514,7 +545,18 @@ function readDemo(): DemoState {
         return {
           ...data,
           inventories: Array.isArray(data.inventories) ? data.inventories : [],
-          accounts: Array.isArray(data.accounts) ? data.accounts : [],
+          // Older demo accounts kept a separate contact email.
+          accounts: Array.isArray(data.accounts)
+            ? data.accounts.map(
+                ({
+                  accountEmail,
+                  ...a
+                }: DemoAccount & { accountEmail?: string }) => ({
+                  ...a,
+                  email: accountEmail ?? a.email,
+                }),
+              )
+            : [],
           session: typeof data.session === 'string' ? data.session : null,
           ...(Array.isArray(data.zoneCycles) && Array.isArray(data.zones)
             ? { zoneCycles: data.zoneCycles, zones: data.zones }
@@ -711,24 +753,24 @@ export function DemoData({ children }: { children: ReactNode }) {
           setAdmin({ name: 'Equipo Manos', email: 'demo@manos.local' });
         },
         passwordRecovery: null,
+        emailVerification: null,
         participantSignIn: async (email) => {
           const found = data.accounts.find(
-            (a) => a.accountEmail === normalizeEmail(email),
+            (a) => a.email === normalizeEmail(email),
           );
           if (!found) throw new Error('Invalid credentials');
           setData((old) => ({ ...old, session: found._id }));
         },
         participantSignUp: async ({ name, email, password }) => {
-          const accountEmail = normalizeEmail(email);
-          validateProfile({ name, email: accountEmail, phone: '' });
+          const address = normalizeEmail(email);
+          validateProfile({ name, email: address, phone: '' });
           validatePassword(password);
-          if (data.accounts.some((a) => a.accountEmail === accountEmail))
+          if (data.accounts.some((a) => a.email === address))
             throw new Error('Account already exists');
           const created = {
             _id: crypto.randomUUID(),
-            accountEmail,
             name: name.trim(),
-            email: accountEmail,
+            email: address,
             phone: '',
           };
           setData((old) => ({
@@ -749,11 +791,7 @@ export function DemoData({ children }: { children: ReactNode }) {
             ...old,
             accounts: old.accounts.map((a) =>
               a._id === account._id
-                ? {
-                    _id: a._id,
-                    accountEmail: a.accountEmail,
-                    ...profile,
-                  }
+                ? { _id: a._id, email: a.email, ...profile }
                 : a,
             ),
           }));
@@ -874,6 +912,8 @@ export function DemoData({ children }: { children: ReactNode }) {
         register: async (input, files = []) => {
           const event = findEvent(input.eventId);
           if (!event) throw new Error('No encontramos el evento.');
+          // Like the backend: signed-in inscriptions use the account email.
+          if (account) input = { ...input, email: account.email };
           validateRegistration(event, input);
           const details = {
             name: input.name.trim(),
@@ -924,7 +964,6 @@ export function DemoData({ children }: { children: ReactNode }) {
                     a._id === account._id
                       ? {
                           _id: a._id,
-                          accountEmail: a.accountEmail,
                           ...details,
                           ...record,
                         }

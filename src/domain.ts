@@ -96,7 +96,6 @@ export type ParticipantSnapshot = ParticipantDetails & {
 };
 // Saved in the account. Every detail is optional until the first inscription.
 export type ProfileDetails = Profile & Partial<ParticipantDetails>;
-export type Account = ProfileDetails & { accountEmail: string };
 // Required to submit an inscription.
 export type ProfileField =
   'name' | 'phone' | 'dni' | 'birthDate' | 'emergencyContact';
@@ -118,9 +117,26 @@ export const academicStatusOf = (profile: {
 }): AcademicStatus | undefined =>
   profile.academicStatus ??
   (profile.career ? (profile.graduated ? 'graduated' : 'studying') : undefined);
+// What participants save in their account. The email is always the
+// account's login address, so it is not part of the saved profile.
+export type ProfileUpdate = Omit<ProfileDetails, 'email'>;
+// The signed-in participant; `email` is the login address, also used to
+// contact them about their inscriptions.
+export type Account = ProfileDetails & {
+  // Absent in the demo, which sends no emails.
+  emailVerified?: boolean;
+  // A new login address waiting for its verification link.
+  pendingEmail?: string | null;
+};
+// Outcome of opening an email verification link.
+export type VerificationResult =
+  | { status: 'verified'; email: string; change: boolean }
+  | { status: 'invalid' | 'expired' | 'taken' };
 // What admins see next to an inscription made with an account.
 export type AccountSummary = Partial<ParticipantDetails> & {
   zone: { name: string; status: 'requested' | 'confirmed' } | null;
+  accountEmail?: string;
+  emailVerified?: boolean;
 };
 export type EventSummary = Pick<
   Event,
@@ -270,11 +286,17 @@ export function validateEmail(email: string) {
   )
     throw new Error('Ingresá un email válido.');
 }
-export function validateProfile(input: Profile) {
-  if (input.name.trim().length < 2 || input.name.length > 120)
+const validateName = (name: string) => {
+  if (name.trim().length < 2 || name.length > 120)
     throw new Error('Ingresá tu nombre completo.');
+};
+const validatePhone = (phone: string) => {
+  if (phone.length > 40) throw new Error('Revisá el número de teléfono.');
+};
+export function validateProfile(input: Profile) {
+  validateName(input.name);
   validateEmail(input.email);
-  if (input.phone.length > 40) throw new Error('Revisá el número de teléfono.');
+  validatePhone(input.phone);
 }
 export const normalizeDni = (dni: string) => dni.replace(/[.\s-]/g, '');
 const optionalText = (value: string | undefined) => value?.trim() || undefined;
@@ -302,10 +324,9 @@ function normalizeDetails(input: Partial<ParticipantDetails>) {
     Object.entries(details).filter(([, value]) => value),
   ) as Partial<ParticipantDetails>;
 }
-export function normalizeProfileDetails(input: ProfileDetails): ProfileDetails {
+export function normalizeProfileDetails(input: ProfileUpdate): ProfileUpdate {
   return {
     name: input.name.trim(),
-    email: normalizeEmail(input.email),
     phone: input.phone.trim(),
     ...normalizeDetails(input),
   };
@@ -367,11 +388,9 @@ function validateDetails(input: Partial<ParticipantDetails>, now: number) {
     if (value !== undefined && value.length > max)
       throw new Error(`${label} puede tener hasta ${max} caracteres.`);
 }
-export function validateProfileDetails(
-  input: ProfileDetails,
-  now = Date.now(),
-) {
-  validateProfile(input);
+export function validateProfileDetails(input: ProfileUpdate, now = Date.now()) {
+  validateName(input.name);
+  validatePhone(input.phone);
   validateDetails(input, now);
 }
 // Expects normalized input. The edition is the one of the activity.
