@@ -406,8 +406,8 @@ function Login() {
             <p>Acceso exclusivo para el Equipo de Inscripciones.</p>
             {data.account && !data.demo && (
               <p className="notice" role="status">
-                Ingresaste como participante con {data.account.accountEmail}.
-                Esta cuenta no tiene acceso a la administración.
+                Ingresaste como participante con {data.account.email}. Esta
+                cuenta no tiene acceso a la administración.
               </p>
             )}
             <form
@@ -1238,7 +1238,13 @@ function RegistrationList({
                 <dl className="response-fields">
                   <div className="response-field-wide">
                     <dt>Email</dt>
-                    <dd>{detail.email}</dd>
+                    <dd>
+                      {detail.email}
+                      {detail.account?.accountEmail === detail.email &&
+                        (detail.account.emailVerified
+                          ? ' · Verificado'
+                          : ' · Sin verificar')}
+                    </dd>
                   </div>
                   <div>
                     <dt>Teléfono</dt>
@@ -1260,17 +1266,19 @@ function RegistrationList({
                   </div>
                   {detail.account && (
                     <>
-                      {detail.account.accountEmail && (
-                        <div>
-                          <dt>Email de la cuenta</dt>
-                          <dd>
-                            {detail.account.accountEmail} ·{' '}
-                            {detail.account.emailVerified
-                              ? 'Verificado'
-                              : 'Sin verificar'}
-                          </dd>
-                        </div>
-                      )}
+                      {/* Older inscriptions could use another address. */}
+                      {detail.account.accountEmail &&
+                        detail.account.accountEmail !== detail.email && (
+                          <div>
+                            <dt>Email de la cuenta</dt>
+                            <dd>
+                              {detail.account.accountEmail} ·{' '}
+                              {detail.account.emailVerified
+                                ? 'Verificado'
+                                : 'Sin verificar'}
+                            </dd>
+                          </div>
+                        )}
                       <div>
                         <dt>Carrera</dt>
                         <dd>

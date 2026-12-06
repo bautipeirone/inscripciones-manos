@@ -369,13 +369,6 @@ export const redeem = internalMutation({
       emailVerificationTime: Date.now(),
     });
     if (change) {
-      // A contact email that mirrored the old login follows it.
-      const profile = await ctx.db
-        .query('profiles')
-        .withIndex('by_user', (q) => q.eq('userId', user._id))
-        .unique();
-      if (profile && profile.email === user.email)
-        await ctx.db.patch(profile._id, { email: row.email });
       // Recovery codes were issued for the previous address.
       for (const code of await ctx.db
         .query('authVerificationCodes')

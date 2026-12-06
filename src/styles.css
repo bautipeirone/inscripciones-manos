@@ -539,6 +539,10 @@ textarea:focus {
   outline-offset: 1px;
   border-color: var(--brand-dark);
 }
+input[readonly] {
+  background: #f3f4f6;
+  color: #4b5563;
+}
 input::placeholder,
 textarea::placeholder {
   color: #6b7280;

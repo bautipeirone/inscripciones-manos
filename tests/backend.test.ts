@@ -171,8 +171,7 @@ describe('password recovery', () => {
     const account = await signUp(t, email);
     await account.mutation(api.participants.saveProfile, {
       name: 'Participante de prueba',
-      email: 'contacto@example.com',
-      phone: '',
+      phone: '341 555-0000',
     });
     await signUp(t, otherEmail);
     const userId = await t.run(
@@ -220,8 +219,8 @@ describe('password recovery', () => {
       }),
     ).resolves.toEqual({ tokens: null });
     expect(await account.query(api.participants.viewer, {})).toMatchObject({
-      accountEmail: email,
-      email: 'contacto@example.com',
+      email,
+      phone: '341 555-0000',
     });
     expect(await account.query(api.admin.viewer, {})).toMatchObject({ email });
   });
@@ -373,7 +372,6 @@ describe('participant accounts', () => {
     const bruno = await signUp(t, 'bruno@example.com', 'Bruno Díaz');
     expect(await t.query(api.participants.viewer, {})).toBeNull();
     expect(await ana.query(api.participants.viewer, {})).toEqual({
-      accountEmail: 'ana@example.com',
       name: 'Ana Pérez',
       email: 'ana@example.com',
       phone: '',
@@ -381,28 +379,19 @@ describe('participant accounts', () => {
       pendingEmail: null,
     });
     await expect(
-      t.mutation(api.participants.saveProfile, {
-        name: 'Nadie',
-        email: 'nadie@example.com',
-        phone: '',
-      }),
+      t.mutation(api.participants.saveProfile, { name: 'Nadie', phone: '' }),
     ).rejects.toThrow('Ingresá a tu cuenta');
     await expect(
-      ana.mutation(api.participants.saveProfile, {
-        name: 'Ana Pérez',
-        email: 'no-es-un-email',
-        phone: '',
-      }),
-    ).rejects.toThrow('Ingresá un email válido');
+      ana.mutation(api.participants.saveProfile, { name: 'A', phone: '' }),
+    ).rejects.toThrow('Ingresá tu nombre completo');
     await ana.mutation(api.participants.saveProfile, {
       name: ' Ana María Pérez ',
-      email: 'Contacto.Ana@Example.com',
       phone: ' 341 555-0000 ',
     });
+    // The email is always the account's.
     expect(await ana.query(api.participants.viewer, {})).toEqual({
-      accountEmail: 'ana@example.com',
       name: 'Ana María Pérez',
-      email: 'contacto.ana@example.com',
+      email: 'ana@example.com',
       phone: '341 555-0000',
       emailVerified: false,
       pendingEmail: null,

@@ -176,10 +176,22 @@ export function RegistrationForm({
               required
               maxLength={254}
               defaultValue={account?.email}
+              // Inscriptions made with an account use its email.
+              readOnly={!!account}
               placeholder="vos@ejemplo.com"
             />
             <small>
-              Usá el mismo email para evitar inscripciones repetidas.
+              {account ? (
+                <>
+                  Es el email de tu cuenta. Podés cambiarlo en{' '}
+                  <a className="text-link" href="/account#datos">
+                    Mi cuenta
+                  </a>
+                  .
+                </>
+              ) : (
+                'Usá el mismo email para evitar inscripciones repetidas.'
+              )}
             </small>
           </label>
           <label>
@@ -278,7 +290,7 @@ export function RegistrationForm({
             <label className="checkbox-label">
               <input type="checkbox" name="saveProfile" defaultChecked />
               <span>
-                Guardar mi nombre, email y teléfono en mi cuenta para próximas
+                Guardar mi nombre y teléfono en mi cuenta para próximas
                 inscripciones.
               </span>
             </label>

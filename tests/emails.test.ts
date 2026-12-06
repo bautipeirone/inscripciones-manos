@@ -272,7 +272,7 @@ describe('inscription confirmation emails', () => {
     expect(await admin.query(api.emails.listSettings, {})).toEqual([]);
   });
 
-  test('signed-in inscriptions email the submitted address once and stay linked to the account', async () => {
+  test('signed-in inscriptions email the account address once and stay linked to the account', async () => {
     const { t, eventId, outbox } = await setup();
     const accountEmail = 'cuenta@example.com';
     const userId = await t.run((ctx) =>
@@ -291,23 +291,24 @@ describe('inscription confirmation emails', () => {
       email: 'otro@example.com',
     });
 
+    // The submitted address is ignored: the account email is the contact.
     expect(await participant.query(api.participants.viewer, {})).toMatchObject({
-      accountEmail,
-      email: details.email,
+      email: accountEmail,
     });
     const history = await participant.query(api.participants.history, {});
     expect(history).toHaveLength(1);
+    expect(history[0].email).toBe(accountEmail);
     const jobs = await outbox();
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({
       registrationId: history[0]._id,
-      to: details.email,
+      to: accountEmail,
     });
     await t.finishAllScheduledFunctions(() => vi.runAllTimers());
     expect(fetch).toHaveBeenCalledTimes(1);
     const [, options] = vi.mocked(fetch).mock.calls[0];
     expect(JSON.parse(String(options?.body))).toMatchObject([
-      { to: [details.email] },
+      { to: [accountEmail] },
     ]);
   });
 

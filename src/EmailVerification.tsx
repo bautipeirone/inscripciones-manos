@@ -72,8 +72,8 @@ export function EmailStatus() {
     <div className="notice email-status">
       <p>
         <strong>Todavía no verificaste tu email.</strong> Te enviamos un enlace
-        a {account.accountEmail} para confirmar que es tuyo. Podés seguir usando
-        tu cuenta mientras tanto.
+        a {account.email} para confirmar que es tuyo. Podés seguir usando tu
+        cuenta mientras tanto.
       </p>
       <button
         type="button"
@@ -103,16 +103,16 @@ export function AccountEmailPanel() {
     <section className="panel" aria-labelledby="account-email-heading">
       <h2 id="account-email-heading">Email de la cuenta</h2>
       <p className="profile-help">
-        Ingresás con <strong>{account.accountEmail}</strong>
-        {account.emailVerified ? ' (verificado)' : ' (sin verificar)'}. Es
-        distinto del email de contacto de las inscripciones.
+        Tu email es <strong>{account.email}</strong>
+        {account.emailVerified ? ' (verificado)' : ' (sin verificar)'}. Lo usás
+        para ingresar y es al que te escribimos sobre tus inscripciones.
       </p>
       {pending ? (
         <div className="notice">
           <p>
             Te enviamos un enlace a <strong>{pending}</strong>. Abrilo para
             confirmar el cambio; hasta entonces seguís ingresando con{' '}
-            {account.accountEmail}.
+            {account.email}.
           </p>
           <div className="zone-actions">
             <button

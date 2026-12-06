@@ -66,8 +66,12 @@ export type ProfileDetails = Profile & {
   graduated?: boolean;
   emergencyContact?: EmergencyContact;
 };
+// What participants save in their account. The email is always the
+// account's login address, so it is not part of the saved profile.
+export type ProfileUpdate = Omit<ProfileDetails, 'email'>;
+// The signed-in participant; `email` is the login address, also used to
+// contact them about their inscriptions.
 export type Account = ProfileDetails & {
-  accountEmail: string;
   // Absent in the demo, which sends no emails.
   emailVerified?: boolean;
   // A new login address waiting for its verification link.
@@ -231,13 +235,19 @@ export function validateEmail(email: string) {
   )
     throw new Error('Ingresá un email válido.');
 }
-export function validateProfile(input: Profile) {
-  if (input.name.trim().length < 2 || input.name.length > 120)
+const validateName = (name: string) => {
+  if (name.trim().length < 2 || name.length > 120)
     throw new Error('Ingresá tu nombre completo.');
+};
+const validatePhone = (phone: string) => {
+  if (phone.length > 40) throw new Error('Revisá el número de teléfono.');
+};
+export function validateProfile(input: Profile) {
+  validateName(input.name);
   validateEmail(input.email);
-  if (input.phone.length > 40) throw new Error('Revisá el número de teléfono.');
+  validatePhone(input.phone);
 }
-export function normalizeProfileDetails(input: ProfileDetails): ProfileDetails {
+export function normalizeProfileDetails(input: ProfileUpdate): ProfileUpdate {
   const career = input.career?.trim();
   const contact = input.emergencyContact && {
     name: input.emergencyContact.name.trim(),
@@ -246,7 +256,6 @@ export function normalizeProfileDetails(input: ProfileDetails): ProfileDetails {
   };
   return {
     name: input.name.trim(),
-    email: normalizeEmail(input.email),
     phone: input.phone.trim(),
     ...(career ? { career, graduated: input.graduated === true } : {}),
     ...(contact && (contact.name || contact.relationship || contact.phone)
@@ -254,8 +263,9 @@ export function normalizeProfileDetails(input: ProfileDetails): ProfileDetails {
       : {}),
   };
 }
-export function validateProfileDetails(input: ProfileDetails) {
-  validateProfile(input);
+export function validateProfileDetails(input: ProfileUpdate) {
+  validateName(input.name);
+  validatePhone(input.phone);
   if (input.career !== undefined && input.career.length > 120)
     throw new Error('La carrera puede tener hasta 120 caracteres.');
   const contact = input.emergencyContact;

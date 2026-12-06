@@ -25,6 +25,8 @@ const event: EventInput = {
   questions: [],
 };
 const contact = { name: 'Ana Pérez', email: 'ana@example.com', phone: '' };
+// The saved profile has no email: it is always the account's.
+const profile = { name: contact.name, phone: contact.phone };
 async function setup() {
   const t = convexTest(schema, modules);
   const ids = await t.run(async (ctx) => {
@@ -115,7 +117,7 @@ describe('profile details', () => {
   test('studies and emergency contact are saved, validated and can be cleared', async () => {
     const { ana } = await setup();
     const details = {
-      ...contact,
+      ...profile,
       career: ' Arquitectura ',
       graduated: true,
       emergencyContact: {
@@ -138,7 +140,7 @@ describe('profile details', () => {
     ).rejects.toThrow('vínculo');
     // Empty fields remove optional details.
     await ana.mutation(api.participants.saveProfile, {
-      ...contact,
+      ...profile,
       career: '',
       graduated: true,
       emergencyContact: { name: '', relationship: '', phone: '' },
@@ -151,7 +153,7 @@ describe('profile details', () => {
   test('saving contact details from an inscription keeps the other details', async () => {
     const { t, admin, ana } = await setup();
     await ana.mutation(api.participants.saveProfile, {
-      ...contact,
+      ...profile,
       career: 'Medicina',
     });
     const eventId = await admin.mutation(api.events.save, { event });

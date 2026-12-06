@@ -264,7 +264,7 @@ function AccountHome({ now }: { now: number }) {
     <main className="container page-section">
       <h1>Mi cuenta</h1>
       <p className="page-description">
-        Ingresaste con <strong>{data.account!.accountEmail}</strong>
+        Ingresaste con <strong>{data.account!.email}</strong>
         <VerifiedMark />
       </p>
       <EmailStatus />
@@ -373,8 +373,9 @@ function ProfileForm() {
     <section className="panel" aria-labelledby="profile-heading">
       <h2 id="profile-heading">Datos personales</h2>
       <p className="profile-help">
-        Completamos los formularios de inscripción con tu nombre, email y
-        teléfono. Solo vos y el Equipo de Inscripciones pueden ver estos datos.
+        Completamos los formularios de inscripción con tu nombre, tu teléfono y
+        el email de tu cuenta. Solo vos y el Equipo de Inscripciones pueden ver
+        estos datos.
       </p>
       <form
         onSubmit={async (e) => {
@@ -388,7 +389,6 @@ function ProfileForm() {
           try {
             await data.saveProfile({
               name: text('name'),
-              email: text('email'),
               phone: text('phone'),
               career: text('career'),
               graduated: form.get('graduated') === 'on',
@@ -408,27 +408,16 @@ function ProfileForm() {
       >
         <fieldset className="form-group">
           <legend>Contacto</legend>
-          <label>
-            Nombre y apellido *
-            <input
-              name="name"
-              autoComplete="name"
-              required
-              minLength={2}
-              maxLength={120}
-              defaultValue={account.name}
-            />
-          </label>
           <div className="form-row">
             <label>
-              Email de contacto *
+              Nombre y apellido *
               <input
-                name="email"
-                type="email"
-                autoComplete="email"
+                name="name"
+                autoComplete="name"
                 required
-                maxLength={254}
-                defaultValue={account.email}
+                minLength={2}
+                maxLength={120}
+                defaultValue={account.name}
               />
             </label>
             <label>

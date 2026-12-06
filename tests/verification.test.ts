@@ -119,7 +119,7 @@ describe('account email verification', () => {
     const { t, link, confirm } = setup();
     const ana = await signUp(t);
     expect(await ana.query(api.participants.viewer, {})).toMatchObject({
-      accountEmail: email,
+      email,
       emailVerified: false,
       pendingEmail: null,
     });
@@ -315,7 +315,6 @@ describe('changing the account email', () => {
     const token = await link(next);
     expect(sentEmails().at(-1)!.subject).toContain('Confirmá tu nuevo email');
     expect(await ana.query(api.participants.viewer, {})).toMatchObject({
-      accountEmail: email,
       email,
       emailVerified: true,
       pendingEmail: next,
@@ -334,9 +333,7 @@ describe('changing the account email', () => {
       change: true,
     });
     await expect(confirm(token)).resolves.toEqual(invalid);
-    // The contact email mirrored the login, so it follows it.
     expect(await ana.query(api.participants.viewer, {})).toMatchObject({
-      accountEmail: next,
       email: next,
       emailVerified: true,
       pendingEmail: null,
@@ -347,13 +344,26 @@ describe('changing the account email', () => {
     await expect(auth({ flow: 'signIn', email, password })).rejects.toThrow();
   });
 
-  test('a separate contact email is kept when the login changes', async () => {
+  test('verifying a new address verifies the account and legacy contact emails are ignored', async () => {
     const { t, link, confirm } = setup();
     const ana = await signUp(t);
-    await ana.mutation(api.participants.saveProfile, {
-      name: 'Ana Pérez',
-      email: 'contacto@example.com',
-      phone: '',
+    // Profiles saved before the account email became the only one.
+    const userId = await t.run(async (ctx) => {
+      const user = await ctx.db
+        .query('users')
+        .withIndex('email', (q) => q.eq('email', email))
+        .unique();
+      await ctx.db.insert('profiles', {
+        userId: user!._id,
+        name: 'Ana Pérez',
+        email: 'contacto@example.com',
+        phone: '',
+      });
+      return user!._id;
+    });
+    expect(await ana.query(api.participants.viewer, {})).toMatchObject({
+      email,
+      emailVerified: false,
     });
     await link(email);
     vi.setSystemTime(Date.now() + 61_000);
@@ -363,11 +373,20 @@ describe('changing the account email', () => {
     });
     await confirm(await link(next));
     expect(await ana.query(api.participants.viewer, {})).toMatchObject({
-      accountEmail: next,
-      email: 'contacto@example.com',
-      // Verifying the new address also verifies the account.
+      email: next,
       emailVerified: true,
     });
+    await ana.mutation(api.participants.saveProfile, {
+      name: 'Ana Pérez',
+      phone: '',
+    });
+    const profile = await t.run((ctx) =>
+      ctx.db
+        .query('profiles')
+        .withIndex('by_user', (q) => q.eq('userId', userId))
+        .unique(),
+    );
+    expect(profile).not.toHaveProperty('email');
   });
 
   test('cancelling, resending and a taken address leave the account unchanged', async () => {
@@ -402,7 +421,7 @@ describe('changing the account email', () => {
     await signUp(t, next, 'Otra persona');
     await expect(confirm(token)).resolves.toEqual({ status: 'taken' });
     expect(await ana.query(api.participants.viewer, {})).toMatchObject({
-      accountEmail: email,
+      email,
       emailVerified: false,
       pendingEmail: null,
     });

@@ -12,8 +12,10 @@ Al crear una cuenta de participante enviamos un enlace a su email. Al abrirlo, l
 
 - **Mi cuenta** indica si el email está verificado. Mientras no lo esté, permite **reenviar el correo**: uno por minuto y hasta cinco por hora por cuenta, contando el de la creación.
 - Un enlace vencido, ya usado o reemplazado muestra el motivo y permite pedir otro correo. Sin sesión, indica que hay que ingresar para pedirlo.
-- **Mis datos → Email de la cuenta** permite cambiar el email con el que se ingresa. Pide la contraseña actual y envía un enlace a la nueva dirección. Hasta que se abre, la cuenta sigue ingresando con el email anterior; el cambio se puede reenviar o cancelar. Si el email de contacto era igual al de la cuenta, cambia también. Si otra cuenta empezó a usar esa dirección, el cambio no se aplica.
+- **Mis datos → Email de la cuenta** permite cambiar el email con el que se ingresa. Pide la contraseña actual y envía un enlace a la nueva dirección. Hasta que se abre, la cuenta sigue ingresando con el email anterior; el cambio se puede reenviar o cancelar. Si otra cuenta empezó a usar esa dirección, el cambio no se aplica.
 - En `/admin`, el detalle de una inscripción hecha con cuenta muestra el email de la cuenta y si está verificado.
+
+El email de la cuenta es también el de contacto: las inscripciones hechas con la cuenta usan siempre ese email (el formulario lo muestra sin poder editarlo) y los correos de inscripción llegan ahí. Las inscripciones anteriores conservan el email con el que se enviaron.
 
 **Qué requiere un email verificado:** solo el cambio de email de la cuenta, que se aplica recién al verificar la nueva dirección. La verificación no bloquea el ingreso, las inscripciones, los datos personales ni los barrios: cualquiera puede inscribirse sin cuenta, así que exigirla para inscribirse no agregaría seguridad. Una cuenta verificada tampoco reclama inscripciones hechas sin cuenta con su email.
 

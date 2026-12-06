@@ -68,7 +68,7 @@ import {
   type EventInput,
   type HistoryEntry,
   type PersonInfo,
-  type ProfileDetails,
+  type ProfileUpdate,
   type Registration,
   type RegistrationInput,
   type RegistrationResult,
@@ -112,7 +112,7 @@ type Data = {
   // Absent in the demo, which sends no emails.
   emailVerification: EmailVerificationActions | null;
   signOut: () => Promise<void>;
-  saveProfile: (profile: ProfileDetails) => Promise<void>;
+  saveProfile: (profile: ProfileUpdate) => Promise<void>;
   // The participant's barrio for the current cycle and their history.
   zone: ParticipantZoneOverview | null | undefined;
   requestZone: (zoneId: string) => Promise<void>;
@@ -544,7 +544,18 @@ function readDemo(): DemoState {
         return {
           ...data,
           inventories: Array.isArray(data.inventories) ? data.inventories : [],
-          accounts: Array.isArray(data.accounts) ? data.accounts : [],
+          // Older demo accounts kept a separate contact email.
+          accounts: Array.isArray(data.accounts)
+            ? data.accounts.map(
+                ({
+                  accountEmail,
+                  ...a
+                }: DemoAccount & { accountEmail?: string }) => ({
+                  ...a,
+                  email: accountEmail ?? a.email,
+                }),
+              )
+            : [],
           session: typeof data.session === 'string' ? data.session : null,
           ...(Array.isArray(data.zoneCycles) && Array.isArray(data.zones)
             ? { zoneCycles: data.zoneCycles, zones: data.zones }
@@ -744,22 +755,21 @@ export function DemoData({ children }: { children: ReactNode }) {
         emailVerification: null,
         participantSignIn: async (email) => {
           const found = data.accounts.find(
-            (a) => a.accountEmail === normalizeEmail(email),
+            (a) => a.email === normalizeEmail(email),
           );
           if (!found) throw new Error('Invalid credentials');
           setData((old) => ({ ...old, session: found._id }));
         },
         participantSignUp: async ({ name, email, password }) => {
-          const accountEmail = normalizeEmail(email);
-          validateProfile({ name, email: accountEmail, phone: '' });
+          const address = normalizeEmail(email);
+          validateProfile({ name, email: address, phone: '' });
           validatePassword(password);
-          if (data.accounts.some((a) => a.accountEmail === accountEmail))
+          if (data.accounts.some((a) => a.email === address))
             throw new Error('Account already exists');
           const created = {
             _id: crypto.randomUUID(),
-            accountEmail,
             name: name.trim(),
-            email: accountEmail,
+            email: address,
             phone: '',
           };
           setData((old) => ({
@@ -780,11 +790,7 @@ export function DemoData({ children }: { children: ReactNode }) {
             ...old,
             accounts: old.accounts.map((a) =>
               a._id === account._id
-                ? {
-                    _id: a._id,
-                    accountEmail: a.accountEmail,
-                    ...profile,
-                  }
+                ? { _id: a._id, email: a.email, ...profile }
                 : a,
             ),
           }));
@@ -905,6 +911,8 @@ export function DemoData({ children }: { children: ReactNode }) {
         register: async ({ saveProfile, ...input }, files = []) => {
           const event = findEvent(input.eventId);
           if (!event) throw new Error('No encontramos el evento.');
+          // Like the backend: signed-in inscriptions use the account email.
+          if (account) input = { ...input, email: account.email };
           validateRegistration(event, input);
           const details = {
             name: input.name.trim(),
@@ -932,7 +940,9 @@ export function DemoData({ children }: { children: ReactNode }) {
           const keepProfile = (accounts: DemoAccount[]) =>
             account && saveProfile
               ? accounts.map((a) =>
-                  a._id === account._id ? { ...a, ...details } : a,
+                  a._id === account._id
+                    ? { ...a, name: details.name, phone: details.phone }
+                    : a,
                 )
               : accounts;
           if (duplicate(data.registrations)) {
