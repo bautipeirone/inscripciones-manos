@@ -2,7 +2,7 @@ name: CI and deployment
 
 on:
   pull_request:
-    branches: [main, dev, 'feat/**']
+    branches: [main, dev]
   push:
     branches: [main, dev]
   merge_group:
@@ -17,7 +17,9 @@ concurrency:
 
 jobs:
   checks:
+    # Full suite for PRs and merge queues; this is the required status check.
     name: Checks
+    if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -33,6 +35,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Check formatting
+        run: npm run format:check
       - name: Check Convex types
         run: npx tsc --project convex/tsconfig.json --noEmit
       - name: Test backend rules
@@ -41,8 +45,21 @@ jobs:
         run: npm run build
         env:
           VITE_CONVEX_URL: https://oceanic-crab-449.convex.cloud
+      - name: Read Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Restore Chromium
+        id: chromium-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - name: Install Chromium
+        if: ${{ steps.chromium-cache.outputs.cache-hit != 'true' }}
         run: npx playwright install --with-deps chromium
+      - name: Install Chromium system dependencies
+        if: ${{ steps.chromium-cache.outputs.cache-hit == 'true' }}
+        run: npx playwright install-deps chromium
       - name: Test desktop and mobile flows
         run: npm run test:e2e
       - name: Save browser test reports
@@ -58,8 +75,9 @@ jobs:
 
   deploy:
     name: Deploy
+    # PRs already ran the full suite; recheck the backend on the exact commit
+    # being published, in the same job to avoid a second install.
     if: ${{ github.event_name == 'push' }}
-    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -96,14 +114,13 @@ jobs:
           fi
       - name: Install dependencies
         run: npm ci
+      - name: Check Convex types
+        run: npx tsc --project convex/tsconfig.json --noEmit
+      - name: Test backend rules
+        run: npm test
       - name: Deploy production backend and build frontend
         if: ${{ github.ref_name == 'main' }}
         run: npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name VITE_CONVEX_URL
-        env:
-          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-      - name: Deploy development backend
-        if: ${{ github.ref_name == 'dev' }}
-        run: npx convex dev --once
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
       - name: Build development frontend
@@ -111,6 +128,11 @@ jobs:
         run: npm run build
         env:
           VITE_CONVEX_URL: https://animated-lemming-207.convex.cloud
+      - name: Deploy development backend
+        if: ${{ github.ref_name == 'dev' }}
+        run: npx convex dev --once
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
       - name: Publish frontend to Cloudflare Pages
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:

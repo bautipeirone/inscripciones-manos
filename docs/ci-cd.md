@@ -2,14 +2,18 @@
 
 El workflow [`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml) comprueba tipos, compila el frontend y ejecuta las pruebas de backend y navegador. Las acciones están fijadas a commits concretos.
 
-| Disparador                        | Comportamiento                                                                                              |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Pull request hacia `main` o `dev` | Ejecuta `Checks`, sin desplegar ni utilizar secretos.                                                       |
-| Push o merge a `dev`              | Ejecuta `Checks` y, si pasa, despliega a Convex desarrollo y a `https://dev.inscripciones-manos.pages.dev`. |
-| Push o merge a `main`             | Ejecuta `Checks` y, si pasa, despliega a Convex producción y a `https://inscripciones-manos.pages.dev`.     |
-| Merge queue                       | Ejecuta `Checks` sobre el grupo de cambios, sin desplegar.                                                  |
+| Disparador                        | Comportamiento                                                                     |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| Pull request hacia `main` o `dev` | Ejecuta `Checks`: formato, tipos, compilación y pruebas de backend y navegador.    |
+| Push o merge a `dev`              | Ejecuta `Deploy`: tipos de Convex y pruebas de backend, y despliega en desarrollo. |
+| Push o merge a `main`             | Ejecuta `Deploy`: tipos de Convex y pruebas de backend, y despliega en producción. |
+| Merge queue                       | Ejecuta `Checks` sobre el grupo de cambios.                                        |
 
-Los despliegues de una misma rama se serializan. Los PR nuevos cancelan las comprobaciones anteriores de ese PR. No hay filtros por archivos que dejen pendiente el check obligatorio.
+`Deploy` vuelve a comprobar los tipos de Convex y las pruebas de backend sobre el commit que se va a publicar, en el mismo job y con una sola instalación de dependencias. Si fallan, no se publica nada. El formato y las pruebas de navegador se ejecutan solo en `Checks`, antes del merge. Cada despliegue compila el frontend una vez con la configuración de su entorno.
+
+`Checks` guarda en caché el Chromium de Playwright según la versión instalada. Las dependencias del sistema se instalan en cada ejecución. Para comprobar el formato localmente, usá `npm run format:check`; para corregirlo, `npm run format`.
+
+Los despliegues de una misma rama se serializan. Cada actualización de un PR cancela las comprobaciones anteriores de ese PR. No hay filtros por archivos que dejen pendiente el check obligatorio.
 
 ## Configuración inicial
 
@@ -38,7 +42,7 @@ Los despliegues de una misma rama se serializan. Los PR nuevos cancelan las comp
 
    Si `dev` ya existe, omití `git branch dev`. Configurá los secretos **antes** del primer push: el workflow también publica ese primer push si pasan las pruebas. No vuelvas a generar las claves de autenticación de producción ni el administrador como parte de cada release.
 
-6. Después del primer check, creá reglas para `main` y `dev` en **Settings → Branches → Add classic branch protection rule**. Activá **Require a pull request before merging**, **Require status checks to pass before merging** y seleccioná **`Checks`** (GitHub Actions). Activá **Require branches to be up to date before merging** y bloqueá force pushes y eliminación de ramas. Si trabajás solo, no exijas aprobaciones de otra persona. No hagas obligatorio el check `Deploy`: no corre en los PRs. Estas reglas hacen que los pushes directos no sean el camino habitual de publicación. Referencia: [protección de ramas](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule).
+6. Después del primer PR con `Checks` aprobado, creá reglas para `main` y `dev` en **Settings → Branches → Add classic branch protection rule**. Activá **Require a pull request before merging**, **Require status checks to pass before merging** y seleccioná **`Checks`** (GitHub Actions). Activá **Require branches to be up to date before merging** y bloqueá force pushes y eliminación de ramas. Si trabajás solo, no exijas aprobaciones de otra persona. `Deploy` se ejecuta solo en los pushes a `main` y `dev`; no lo hagas obligatorio. Estas reglas hacen que los pushes directos no sean el camino habitual de publicación. Referencia: [protección de ramas](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule).
 
 El repositorio es público, por lo que GitHub Free admite estas protecciones y environments. Si cambia a privado, revisá la disponibilidad de esas funciones en el plan de GitHub antes de cambiar la configuración.
 
@@ -52,9 +56,19 @@ Los tests de navegador levantan un servidor demo propio en CI. Para ejecutarlos 
 CI=true PLAYWRIGHT_PORT=5174 npm run test:e2e
 ```
 
-El backend `animated-lemming-207` es también tu deployment personal de desarrollo: `npx convex dev` puede modificar el backend que usa el sitio alojado de dev antes de hacer merge. Para un staging que cambie solo mediante CI, usá un deployment/proyecto separado y actualizá su URL y prefijo de clave en el workflow. Desarrollo necesita sus propias claves de autenticación y administrador; CI no los crea ni copia datos desde producción.
-
 Backend y frontend se publican en pasos separados. Si falla Cloudflare después de publicar Convex, el backend nuevo ya está activo: corregí el problema y usá **Re-run failed jobs**. Mantené los cambios de API y esquema compatibles con el frontend anterior durante el despliegue. Un rollback de Pages solo revierte el frontend, no el esquema ni los datos de Convex.
+
+## Deployments de Convex
+
+| Deployment                      | Uso                         | Quién lo modifica                    |
+| ------------------------------- | --------------------------- | ------------------------------------ |
+| Local (`127.0.0.1:3210`)        | Desarrollo en tu máquina    | `npm run backend` (`npx convex dev`) |
+| `animated-lemming-207` (dev)    | Sitio alojado de desarrollo | Solo CI, al hacer merge a `dev`      |
+| `oceanic-crab-449` (producción) | Sitio de producción         | Solo CI, al hacer merge a `main`     |
+
+El desarrollo local usa un [deployment local de Convex](https://docs.convex.dev/cli/local-deployments): `.env.local` contiene `CONVEX_DEPLOYMENT=local:...`, así que `npx convex dev` y `npx convex env set` actúan sobre tu máquina y no tocan el sitio alojado. No elijas el deployment en la nube de desarrollo al ejecutar `npx convex dev`, ni siquiera en un clon nuevo: así el sitio de dev muestra siempre lo que hay en la rama `dev`.
+
+Para cambiar las variables del deployment alojado de desarrollo, usá el dashboard de Convex o `npx convex env set --deployment animated-lemming-207`. Cada deployment necesita sus propias claves de autenticación, variables de correo y administrador; CI no los crea ni copia datos entre deployments.
 
 ## Costos y límites
 

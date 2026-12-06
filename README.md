@@ -11,6 +11,8 @@ npm run dev
 
 Abrí `http://localhost:5173`. Sin `VITE_CONVEX_URL`, el servidor de desarrollo ofrece una **demostración local** con eventos ficticios y un panel de prueba en `/admin`. Los datos de prueba se guardan en el navegador; no ingreses datos personales reales. Para reiniciarla, borrá la clave `manos-demo-v1` de localStorage.
 
+Para desarrollar con el backend real, ejecutá `npm run backend` en otra terminal. Usa un deployment local de Convex en `http://127.0.0.1:3210` y escribe la configuración en `.env.local`; no modifica el sitio alojado de desarrollo. Ver [deployments de Convex](docs/ci-cd.md#deployments-de-convex).
+
 En una compilación de producción **no existe el acceso de prueba**. Sin Convex configurado, se muestra una página de espera y no se reciben inscripciones.
 
 ## Qué incluye
