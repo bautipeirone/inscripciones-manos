@@ -3,6 +3,7 @@ import { ArrowRight, CalendarDays, Check, MapPin, Trash2 } from 'lucide-react';
 import { ConvexError } from 'convex/values';
 import { useData } from './data';
 import { PasswordRecovery } from './PasswordRecovery';
+import { AccountEmailPanel, EmailStatus } from './EmailVerification';
 import {
   activityEnd,
   activityKind,
@@ -194,6 +195,11 @@ function AccountAccess({
             />
             {signUp && <small>Al menos 8 caracteres.</small>}
           </label>
+          {signUp && data.emailVerification && (
+            <p className="muted small">
+              Te vamos a enviar un correo para verificar tu email.
+            </p>
+          )}
           {error && (
             <p className="error" role="alert">
               {error}
@@ -256,6 +262,7 @@ function AccountHome({ now }: { now: number }) {
       <p className="page-description">
         Ingresaste con <strong>{data.account!.accountEmail}</strong>.
       </p>
+      <EmailStatus />
       <div
         className="tab-list"
         role="tablist"
@@ -299,6 +306,7 @@ function AccountHome({ now }: { now: number }) {
         ) : (
           <>
             <ProfileForm />
+            <AccountEmailPanel />
             <ZonePanel />
           </>
         )}

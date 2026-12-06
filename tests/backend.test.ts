@@ -87,6 +87,12 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(date);
 });
 const password = 'una-clave-segura';
+type SentEmail = { to: string[]; subject: string; text: string; html: string };
+// Every message handed to the mocked Resend API, in order.
+const sentEmails = (): SentEmail[] =>
+  vi
+    .mocked(fetch)
+    .mock.calls.flatMap(([, options]) => JSON.parse(String(options?.body)));
 async function signUp(
   t: TestConvex<typeof schema>,
   email: string,
@@ -142,25 +148,26 @@ describe('password recovery', () => {
     const request = (email: string) => auth({ flow: 'reset', email });
     const verify = (email: string, code: string) =>
       auth({ flow: 'reset-verification', email, code, newPassword });
+    // Sign-up also sends verification emails; pick the recovery ones.
+    const resets = () =>
+      sentEmails().filter((message) =>
+        message.subject.includes('Recuperá tu contraseña'),
+      );
     const deliver = async (index = 0) => {
-      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(index + 1), {
+      await vi.waitFor(() => expect(resets().length).toBe(index + 1), {
         timeout: 5_000,
       });
-      const [, options] = vi.mocked(fetch).mock.calls[index];
-      const [message] = JSON.parse(String(options?.body));
-      expect(message).toMatchObject({
-        to: [email],
-        subject: expect.stringContaining('Recuperá tu contraseña'),
-      });
+      const message = resets()[index];
+      expect(message).toMatchObject({ to: [email] });
       expect(message.text).toContain('15 minutos');
       expect(message.text).not.toContain(newPassword);
       return message.text.match(/\b[0-9]{8}\b/)![0] as string;
     };
-    return { t, auth, request, verify, deliver };
+    return { t, auth, request, verify, deliver, resets };
   }
 
   test('sends one code to the login address and preserves account access and roles after reset', async () => {
-    const { t, auth, request, verify, deliver } = recoverySetup();
+    const { t, auth, request, verify, deliver, resets } = recoverySetup();
     const account = await signUp(t, email);
     await account.mutation(api.participants.saveProfile, {
       name: 'Participante de prueba',
@@ -184,7 +191,7 @@ describe('password recovery', () => {
     ]);
     expect(results).toEqual(Array(3).fill({ started: true }));
     const code = await deliver();
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(resets()).toHaveLength(1);
     expect(await t.run((ctx) => ctx.db.query('users').collect())).toHaveLength(
       2,
     );
@@ -370,6 +377,8 @@ describe('participant accounts', () => {
       name: 'Ana Pérez',
       email: 'ana@example.com',
       phone: '',
+      emailVerified: false,
+      pendingEmail: null,
     });
     await expect(
       t.mutation(api.participants.saveProfile, {
@@ -395,6 +404,8 @@ describe('participant accounts', () => {
       name: 'Ana María Pérez',
       email: 'contacto.ana@example.com',
       phone: '341 555-0000',
+      emailVerified: false,
+      pendingEmail: null,
     });
     expect((await bruno.query(api.participants.viewer, {}))?.name).toBe(
       'Bruno Díaz',

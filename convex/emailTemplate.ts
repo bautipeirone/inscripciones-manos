@@ -262,3 +262,45 @@ const closing = (event: EventInput) =>
   event.kind === 'main'
     ? '¡Gracias por sumarte al Manos a la Obra!'
     : '¡Gracias por sumarte a esta visita diagnóstico!';
+
+// Confirms that a participant owns their account address, or the address they
+// want to switch the account to.
+export function verificationTemplate({
+  name,
+  link,
+  change,
+  hours,
+}: {
+  name: string;
+  link: string;
+  change: boolean;
+  hours: number;
+}) {
+  const heading = change ? 'Confirmá tu nuevo email' : 'Verificá tu email';
+  return renderEmail({
+    subject: `${heading} | ${project}`,
+    category: 'Tu cuenta',
+    heading,
+    introduction: [
+      name ? `Hola, ${name}.` : 'Hola.',
+      change
+        ? 'Pediste usar esta dirección para ingresar a tu cuenta de la Plataforma de Inscripciones. El cambio se aplica cuando abras el enlace.'
+        : 'Confirmá que esta dirección es tuya para terminar de configurar tu cuenta de la Plataforma de Inscripciones.',
+    ],
+    sections: [
+      {
+        title: change ? 'Confirmar el cambio' : 'Verificar la dirección',
+        links: [
+          {
+            label: `El enlace vence en ${hours} horas y se puede usar una sola vez`,
+            value: change ? 'Confirmar mi nuevo email' : 'Verificar mi email',
+            href: link,
+          },
+        ],
+      },
+    ],
+    closing: change
+      ? 'Si no pediste este cambio, podés ignorar este correo: tu cuenta sigue usando la dirección anterior.'
+      : 'Si no creaste una cuenta, podés ignorar este correo.',
+  });
+}

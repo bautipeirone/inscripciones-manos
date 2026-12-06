@@ -169,7 +169,10 @@ async function accountSummary(
   edition: number,
 ) {
   const profile = await findProfile(ctx, userId);
+  const user = await ctx.db.get(userId);
   return {
+    accountEmail: user?.email,
+    emailVerified: user?.emailVerificationTime !== undefined,
     career: profile?.career,
     graduated: profile?.graduated,
     emergencyContact: profile?.emergencyContact,

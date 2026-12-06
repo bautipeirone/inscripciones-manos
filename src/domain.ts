@@ -66,10 +66,22 @@ export type ProfileDetails = Profile & {
   graduated?: boolean;
   emergencyContact?: EmergencyContact;
 };
-export type Account = ProfileDetails & { accountEmail: string };
+export type Account = ProfileDetails & {
+  accountEmail: string;
+  // Absent in the demo, which sends no emails.
+  emailVerified?: boolean;
+  // A new login address waiting for its verification link.
+  pendingEmail?: string | null;
+};
+// Outcome of opening an email verification link.
+export type VerificationResult =
+  | { status: 'verified'; email: string; change: boolean }
+  | { status: 'invalid' | 'expired' | 'taken' };
 // What admins see next to an inscription made with an account.
 export type AccountSummary = Omit<ProfileDetails, keyof Profile> & {
   zone: { name: string; status: 'requested' | 'confirmed' } | null;
+  accountEmail?: string;
+  emailVerified?: boolean;
 };
 export type EventSummary = Pick<
   Event,

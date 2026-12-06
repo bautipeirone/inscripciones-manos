@@ -20,6 +20,7 @@ import type * as http from "../http.js";
 import type * as inventories from "../inventories.js";
 import type * as participants from "../participants.js";
 import type * as registrations from "../registrations.js";
+import type * as verification from "../verification.js";
 import type * as zones from "../zones.js";
 
 import type {
@@ -41,6 +42,7 @@ declare const fullApi: ApiFromModules<{
   inventories: typeof inventories;
   participants: typeof participants;
   registrations: typeof registrations;
+  verification: typeof verification;
   zones: typeof zones;
 }>;
 

@@ -1260,6 +1260,17 @@ function RegistrationList({
                   </div>
                   {detail.account && (
                     <>
+                      {detail.account.accountEmail && (
+                        <div>
+                          <dt>Email de la cuenta</dt>
+                          <dd>
+                            {detail.account.accountEmail} ·{' '}
+                            {detail.account.emailVerified
+                              ? 'Verificado'
+                              : 'Sin verificar'}
+                          </dd>
+                        </div>
+                      )}
                       <div>
                         <dt>Carrera</dt>
                         <dd>

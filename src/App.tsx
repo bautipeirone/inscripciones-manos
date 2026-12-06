@@ -16,6 +16,7 @@ import { RegistrationForm } from './RegistrationForm';
 import { Admin } from './Admin';
 import { AboutPage } from './AboutPage';
 import { AccountPage, safeNext, signInUrl } from './Account';
+import { VerifyEmailPage } from './EmailVerification';
 
 export default function App() {
   const data = useData();
@@ -63,6 +64,8 @@ export default function App() {
         <Home events={events} loading={data.loading} now={now} />
       ) : route === '/nosotros' ? (
         <AboutPage />
+      ) : route === '/account/verify' ? (
+        <VerifyEmailPage />
       ) : route === '/account' ? (
         <AccountPage
           next={safeNext(

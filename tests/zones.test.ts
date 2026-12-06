@@ -173,6 +173,8 @@ describe('profile details', () => {
       paginationOpts: { numItems: 10, cursor: null },
     });
     expect(rows.page[0].account).toEqual({
+      accountEmail: 'ana@example.com',
+      emailVerified: false,
       career: 'Medicina',
       graduated: false,
       emergencyContact: undefined,

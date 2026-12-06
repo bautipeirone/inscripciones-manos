@@ -144,6 +144,18 @@ export default defineSchema({
     ...profileFields,
     ...profileDetailFields,
   }).index('by_user', ['userId']),
+  // Pending email verification links. `verify` proves the account address;
+  // `change` moves the account to `email` once followed. Only a SHA-256 hash
+  // of the token is stored, set when the email is sent.
+  emailVerifications: defineTable({
+    userId: v.id('users'),
+    email: v.string(),
+    kind: v.union(v.literal('verify'), v.literal('change')),
+    tokenHash: v.optional(v.string()),
+    expiresAt: v.optional(v.number()),
+  })
+    .index('by_user', ['userId'])
+    .index('by_token', ['tokenHash']),
   // Editions (named after their January) that share a set of barrios.
   zoneCycles: defineTable({ startYear: v.number(), endYear: v.number() }).index(
     'by_start',

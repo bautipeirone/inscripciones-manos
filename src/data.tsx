@@ -5,7 +5,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useConvex, useConvexAuth, useMutation, useQuery } from 'convex/react';
+import {
+  useAction,
+  useConvex,
+  useConvexAuth,
+  useMutation,
+  useQuery,
+} from 'convex/react';
 import { useAuthActions, useAuthToken } from '@convex-dev/auth/react';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
@@ -66,6 +72,7 @@ import {
   type Registration,
   type RegistrationInput,
   type RegistrationResult,
+  type VerificationResult,
 } from './domain';
 import {
   prepareRegistrationEmail,
@@ -75,6 +82,14 @@ import {
 export type PasswordRecoveryActions = {
   request: (email: string) => Promise<void>;
   confirm: (email: string, code: string, newPassword: string) => Promise<void>;
+};
+
+export type EmailVerificationActions = {
+  // Sends a new link and returns the address it went to.
+  resend: () => Promise<string>;
+  confirm: (token: string) => Promise<VerificationResult>;
+  requestChange: (email: string, password: string) => Promise<void>;
+  cancelChange: () => Promise<void>;
 };
 
 type Data = {
@@ -94,6 +109,8 @@ type Data = {
     password: string;
   }) => Promise<void>;
   passwordRecovery: PasswordRecoveryActions | null;
+  // Absent in the demo, which sends no emails.
+  emailVerification: EmailVerificationActions | null;
   signOut: () => Promise<void>;
   saveProfile: (profile: ProfileDetails) => Promise<void>;
   // The participant's barrio for the current cycle and their history.
@@ -180,6 +197,10 @@ export function LiveData({ children }: { children: ReactNode }) {
   const update = useMutation(api.events.setAvailability);
   const submit = useMutation(api.registrations.submit);
   const saveProfile = useMutation(api.participants.saveProfile);
+  const resendVerification = useMutation(api.verification.resend);
+  const confirmVerification = useAction(api.verification.confirm);
+  const requestEmailChange = useAction(api.verification.requestEmailChange);
+  const cancelEmailChange = useMutation(api.verification.cancelEmailChange);
   const requestZone = useMutation(api.zones.request);
   const withdrawZoneRequest = useMutation(api.zones.withdraw);
   const addPastEdition = useMutation(api.zones.addPastEdition);
@@ -247,6 +268,16 @@ export function LiveData({ children }: { children: ReactNode }) {
             });
             if (!signingIn)
               throw new Error('No pudimos cambiar tu contraseña.');
+          },
+        },
+        emailVerification: {
+          resend: async () => (await resendVerification()).email,
+          confirm: (token) => confirmVerification({ token }),
+          requestChange: async (email, password) => {
+            await requestEmailChange({ email, password });
+          },
+          cancelChange: async () => {
+            await cancelEmailChange();
           },
         },
         participantSignUp: async ({ name, email, password }) => {
@@ -710,6 +741,7 @@ export function DemoData({ children }: { children: ReactNode }) {
           setAdmin({ name: 'Equipo Manos', email: 'demo@manos.local' });
         },
         passwordRecovery: null,
+        emailVerification: null,
         participantSignIn: async (email) => {
           const found = data.accounts.find(
             (a) => a.accountEmail === normalizeEmail(email),

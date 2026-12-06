@@ -2292,3 +2292,15 @@ tr:last-child td {
     position: static;
   }
 }
+.email-status {
+  margin: 0 0 20px;
+}
+.email-status .status {
+  gap: 4px;
+}
+.email-status p {
+  margin: 0 0 10px;
+}
+.notice .saved-note:empty {
+  display: none;
+}

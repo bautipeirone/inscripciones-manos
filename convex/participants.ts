@@ -8,6 +8,7 @@ import {
 } from './_generated/server';
 import type { Id } from './_generated/dataModel';
 import { profileDetailFields, profileFields } from './schema';
+import { verificationStatus } from './verification';
 import {
   eventSummary,
   normalizeEmail,
@@ -55,6 +56,7 @@ export const viewer = query({
       career: profile?.career,
       graduated: profile?.graduated,
       emergencyContact: profile?.emergencyContact,
+      ...(await verificationStatus(ctx, user)),
     };
   },
 });
