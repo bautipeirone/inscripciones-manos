@@ -3,6 +3,7 @@ import { convexTest } from 'convex-test';
 import schema from '../convex/schema';
 import { api } from '../convex/_generated/api';
 import type { EventInput } from '../src/domain';
+import { participant } from './fixtures';
 const modules = import.meta.glob('../convex/**/*.ts');
 const event: EventInput = {
   title: 'Jornada con comprobantes',
@@ -22,7 +23,8 @@ const event: EventInput = {
 const details = {
   name: 'Persona de prueba',
   email: 'persona@example.com',
-  phone: '',
+  phone: '341 555-0000',
+  participant,
   answers: {},
   consent: true,
   website: '',
@@ -88,7 +90,6 @@ test('documents sent while signed in are linked to the account, which sees only 
     'registration',
     JSON.stringify({ eventId, ...details, phone: '341 555-0000' }),
   );
-  body.set('saveProfile', 'true');
   body.append(
     'attachments',
     new File(['%PDF-1.4\nreceipt\n%%EOF'], 'comprobante.pdf', {

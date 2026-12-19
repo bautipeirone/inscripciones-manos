@@ -6,14 +6,15 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from './_generated/server';
-import type { Id } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import { profileDetailFields, profileUpdateFields } from './schema';
 import { verificationStatus } from './verification';
 import {
+  academicStatusOf,
   eventSummary,
   normalizeProfileDetails,
   validateProfileDetails,
-  type Profile,
+  type ProfileUpdate,
 } from '../src/domain';
 
 // Every function here reads the user from the session, never from arguments,
@@ -23,17 +24,29 @@ export const findProfile = (ctx: QueryCtx, userId: Id<'users'>) =>
     .query('profiles')
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .unique();
-// Updates only the contact details copied into inscriptions. The email is
-// always the account's, so it is not saved.
+// Every detail of the record. Saving clears the ones left out, including the
+// legacy «graduated» flag that the academic status replaces.
+const clearedDetails = {
+  email: undefined,
+  dni: undefined,
+  birthDate: undefined,
+  emergencyContact: undefined,
+  dietaryRestriction: undefined,
+  academicStatus: undefined,
+  career: undefined,
+  institution: undefined,
+  referralSource: undefined,
+  graduated: undefined,
+};
+// Expects normalized, validated details.
 export async function saveProfileFor(
   ctx: MutationCtx,
   userId: Id<'users'>,
-  input: Omit<Profile, 'email'>,
+  profile: ProfileUpdate,
 ) {
-  const profile = { name: input.name.trim(), phone: input.phone.trim() };
   const existing = await findProfile(ctx, userId);
   if (existing)
-    await ctx.db.patch(existing._id, { ...profile, email: undefined });
+    await ctx.db.patch(existing._id, { ...clearedDetails, ...profile });
   else await ctx.db.insert('profiles', { userId, ...profile });
 }
 export const viewer = query({
@@ -45,14 +58,20 @@ export const viewer = query({
     if (!user) return null;
     // Until the participant saves a profile, prefill from the sign-up data.
     const profile = await findProfile(ctx, userId);
+    const {
+      _id: _id,
+      _creationTime: _creationTime,
+      userId: _userId,
+      graduated: _graduated,
+      ...details
+    } = profile ?? ({} as Partial<Doc<'profiles'>>);
     return {
+      ...details,
       name: profile?.name ?? user.name ?? '',
       // The login address is also the contact address.
       email: user.email ?? '',
       phone: profile?.phone ?? '',
-      career: profile?.career,
-      graduated: profile?.graduated,
-      emergencyContact: profile?.emergencyContact,
+      academicStatus: profile ? academicStatusOf(profile) : undefined,
       ...(await verificationStatus(ctx, user)),
     };
   },
@@ -68,17 +87,7 @@ export const saveProfile = mutation({
     } catch (e) {
       throw new ConvexError((e as Error).message);
     }
-    const existing = await findProfile(ctx, userId);
-    // Explicit undefined values clear optional details the person removed.
-    if (existing)
-      await ctx.db.patch(existing._id, {
-        email: undefined,
-        career: undefined,
-        graduated: undefined,
-        emergencyContact: undefined,
-        ...profile,
-      });
-    else await ctx.db.insert('profiles', { userId, ...profile });
+    await saveProfileFor(ctx, userId, profile);
   },
 });
 export const history = query({

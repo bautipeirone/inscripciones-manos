@@ -2,7 +2,8 @@
 
 - `src/App.tsx`: listado público y detalle de actividades.
 - `src/Layout.tsx`: encabezado, pie institucional y privacidad.
-- `src/RegistrationForm.tsx`: formulario de inscripción, con datos precargados si hay una cuenta.
+- `src/RegistrationForm.tsx`: formulario de inscripción por pasos; precarga la ficha de la cuenta y permite crear una o ingresar desde el último paso.
+- `src/ParticipantFields.tsx`: campos de la ficha de participante, compartidos por el formulario y Mi cuenta.
 - `src/Account.tsx`: ingreso, registro y pestañas de inscripciones y datos de participantes, incluido el barrio.
 - `src/zones.ts`: ediciones, ciclos y reglas de barrios compartidas por Convex y la demo.
 - `src/Admin.tsx`: acceso privado, editor y consulta de participantes.

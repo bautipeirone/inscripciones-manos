@@ -1,5 +1,5 @@
 import type { Attachment } from './attachments';
-import type { ZoneOverview } from './zones';
+import { eventEdition, validatePastEdition, type ZoneOverview } from './zones';
 export type Question = {
   id: string;
   label: string;
@@ -30,6 +30,9 @@ export type RegistrationInput = {
   name: string;
   email: string;
   phone: string;
+  // Optional only in the API, so forms opened before it existed get a clear
+  // error. Every new inscription requires it.
+  participant?: ParticipantSnapshot;
   answers: Record<string, string>;
   consent: boolean;
   website: string;
@@ -59,13 +62,61 @@ export type EmergencyContact = {
   relationship: string;
   phone: string;
 };
-// Saved in the account only; inscriptions copy just the contact details.
-export type ProfileDetails = Profile & {
-  career?: string;
-  // Meaningful only with a career: graduated, or still studying.
-  graduated?: boolean;
-  emergencyContact?: EmergencyContact;
+export type AcademicStatus = 'studying' | 'graduated' | 'none';
+export const academicStatusLabels: Record<AcademicStatus, string> = {
+  studying: 'Estudiante',
+  graduated: 'Recibido/a',
+  none: 'No estudio',
 };
+export const referralOptions = [
+  'Amigos o amigas',
+  'Pareja',
+  'Familia',
+  'Redes sociales',
+  'Facultad o escuela',
+];
+// The participant's record ("ficha"): asked once, kept in the account and
+// copied into every inscription.
+export type ParticipantDetails = {
+  dni: string;
+  // YYYY-MM-DD.
+  birthDate: string;
+  emergencyContact: EmergencyContact;
+  dietaryRestriction?: string;
+  academicStatus?: AcademicStatus;
+  career?: string;
+  institution?: string;
+  referralSource?: string;
+};
+// An edition before this one, as reported in the form, or 'none'.
+export type PreviousParticipation = 'none' | { edition: number; zone: string };
+// What an inscription keeps: the record as it was when it was submitted.
+export type ParticipantSnapshot = ParticipantDetails & {
+  previousParticipation?: PreviousParticipation;
+};
+// Saved in the account. Every detail is optional until the first inscription.
+export type ProfileDetails = Profile & Partial<ParticipantDetails>;
+// Required to submit an inscription.
+export type ProfileField =
+  'name' | 'phone' | 'dni' | 'birthDate' | 'emergencyContact';
+export function missingProfileFields(profile: ProfileDetails): ProfileField[] {
+  const missing: ProfileField[] = [];
+  if (profile.name.trim().length < 2) missing.push('name');
+  if (!profile.phone.trim()) missing.push('phone');
+  if (!profile.dni) missing.push('dni');
+  if (!profile.birthDate) missing.push('birthDate');
+  if (!profile.emergencyContact) missing.push('emergencyContact');
+  return missing;
+}
+// Profiles saved before the academic status existed only knew whether
+// someone with a career had graduated.
+export const academicStatusOf = (profile: {
+  academicStatus?: AcademicStatus;
+  career?: string;
+  graduated?: boolean;
+}): AcademicStatus | undefined =>
+  profile.academicStatus ??
+  (profile.career ? (profile.graduated ? 'graduated' : 'studying') : undefined);
 // What participants save in their account. The email is always the
 // account's login address, so it is not part of the saved profile.
 export type ProfileUpdate = Omit<ProfileDetails, 'email'>;
@@ -82,7 +133,7 @@ export type VerificationResult =
   | { status: 'verified'; email: string; change: boolean }
   | { status: 'invalid' | 'expired' | 'taken' };
 // What admins see next to an inscription made with an account.
-export type AccountSummary = Omit<ProfileDetails, keyof Profile> & {
+export type AccountSummary = Partial<ParticipantDetails> & {
   zone: { name: string; status: 'requested' | 'confirmed' } | null;
   accountEmail?: string;
   emailVerified?: boolean;
@@ -122,7 +173,7 @@ export type PersonHistoryEntry = {
   _creationTime: number;
   event: EventSummary;
   status: 'pending' | 'accepted';
-  match: 'account' | 'email';
+  match: 'account' | 'dni' | 'email';
 };
 export function status(event: Event, now = Date.now()) {
   if (!event.visible) return 'hidden';
@@ -247,35 +298,115 @@ export function validateProfile(input: Profile) {
   validateEmail(input.email);
   validatePhone(input.phone);
 }
-export function normalizeProfileDetails(input: ProfileUpdate): ProfileUpdate {
-  const career = input.career?.trim();
+export const normalizeDni = (dni: string) => dni.replace(/[.\s-]/g, '');
+const optionalText = (value: string | undefined) => value?.trim() || undefined;
+function normalizeDetails(input: Partial<ParticipantDetails>) {
   const contact = input.emergencyContact && {
     name: input.emergencyContact.name.trim(),
     relationship: input.emergencyContact.relationship.trim(),
     phone: input.emergencyContact.phone.trim(),
   };
+  const details: Partial<ParticipantDetails> = {
+    dni: input.dni === undefined ? undefined : normalizeDni(input.dni),
+    birthDate: input.birthDate?.trim(),
+    emergencyContact:
+      contact && (contact.name || contact.relationship || contact.phone)
+        ? contact
+        : undefined,
+    dietaryRestriction: optionalText(input.dietaryRestriction),
+    academicStatus: input.academicStatus || undefined,
+    career: optionalText(input.career),
+    institution: optionalText(input.institution),
+    referralSource: optionalText(input.referralSource),
+  };
+  // Leave out empty details instead of storing undefined or empty values.
+  return Object.fromEntries(
+    Object.entries(details).filter(([, value]) => value),
+  ) as Partial<ParticipantDetails>;
+}
+export function normalizeProfileDetails(input: ProfileUpdate): ProfileUpdate {
   return {
     name: input.name.trim(),
     phone: input.phone.trim(),
-    ...(career ? { career, graduated: input.graduated === true } : {}),
-    ...(contact && (contact.name || contact.relationship || contact.phone)
-      ? { emergencyContact: contact }
-      : {}),
+    ...normalizeDetails(input),
   };
 }
-export function validateProfileDetails(input: ProfileUpdate) {
+export function normalizeParticipant(
+  input: ParticipantSnapshot,
+): ParticipantSnapshot {
+  const previous = input.previousParticipation;
+  return {
+    ...(normalizeDetails(input) as ParticipantDetails),
+    ...(previous === undefined
+      ? {}
+      : {
+          previousParticipation:
+            previous === 'none'
+              ? 'none'
+              : { edition: previous.edition, zone: previous.zone.trim() },
+        }),
+  };
+}
+const MIN_BIRTH_YEAR = 1900;
+// Checks the details that are present; their presence is checked separately.
+function validateDetails(input: Partial<ParticipantDetails>, now: number) {
+  if (input.dni !== undefined && !/^\d{7,8}$/.test(input.dni))
+    throw new Error('Ingresá tu DNI sin puntos: 7 u 8 números.');
+  if (input.birthDate !== undefined) {
+    const today = new Date(now - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(input.birthDate) ||
+      !Number.isFinite(Date.parse(input.birthDate)) ||
+      new Date(input.birthDate).toISOString().slice(0, 10) !==
+        input.birthDate ||
+      Number(input.birthDate.slice(0, 4)) < MIN_BIRTH_YEAR ||
+      input.birthDate >= today
+    )
+      throw new Error('Revisá tu fecha de nacimiento.');
+  }
+  const contact = input.emergencyContact;
+  if (contact) {
+    if (contact.name.trim().length < 2 || contact.name.length > 120)
+      throw new Error('Ingresá el nombre de tu contacto de emergencia.');
+    if (!contact.relationship.trim() || contact.relationship.length > 60)
+      throw new Error('Indicá tu vínculo con el contacto de emergencia.');
+    if (!contact.phone.trim() || contact.phone.length > 40)
+      throw new Error('Ingresá el teléfono de tu contacto de emergencia.');
+  }
+  if (
+    input.academicStatus !== undefined &&
+    !(input.academicStatus in academicStatusLabels)
+  )
+    throw new Error('Elegí tu estado académico.');
+  const limits = [
+    [input.dietaryRestriction, 200, 'La restricción alimentaria'],
+    [input.career, 120, 'La carrera o profesión'],
+    [input.institution, 120, 'La facultad'],
+    [input.referralSource, 120, 'Cómo conociste el Manos'],
+  ] as const;
+  for (const [value, max, label] of limits)
+    if (value !== undefined && value.length > max)
+      throw new Error(`${label} puede tener hasta ${max} caracteres.`);
+}
+export function validateProfileDetails(input: ProfileUpdate, now = Date.now()) {
   validateName(input.name);
   validatePhone(input.phone);
-  if (input.career !== undefined && input.career.length > 120)
-    throw new Error('La carrera puede tener hasta 120 caracteres.');
-  const contact = input.emergencyContact;
-  if (!contact) return;
-  if (contact.name.trim().length < 2 || contact.name.length > 120)
-    throw new Error('Ingresá el nombre de tu contacto de emergencia.');
-  if (!contact.relationship.trim() || contact.relationship.length > 60)
-    throw new Error('Indicá tu vínculo con el contacto de emergencia.');
-  if (!contact.phone.trim() || contact.phone.length > 40)
-    throw new Error('Ingresá el teléfono de tu contacto de emergencia.');
+  validateDetails(input, now);
+}
+// Expects normalized input. The edition is the one of the activity.
+export function validateParticipant(
+  input: ParticipantSnapshot,
+  edition: number,
+  now = Date.now(),
+) {
+  if (!input.dni) throw new Error('Ingresá tu DNI.');
+  if (!input.birthDate) throw new Error('Ingresá tu fecha de nacimiento.');
+  if (!input.emergencyContact)
+    throw new Error('Completá tu contacto de emergencia.');
+  validateDetails(input, now);
+  const previous = input.previousParticipation;
+  if (previous !== undefined && previous !== 'none')
+    validatePastEdition(previous, edition, []);
 }
 export function validatePassword(password: string) {
   if (password.length < 8 || password.length > 128)
@@ -290,6 +421,14 @@ export function validateRegistration(
     throw new Error('La inscripción para esta jornada no está disponible.');
   if (input.website) throw new Error('No pudimos procesar la inscripción.');
   validateProfile(input);
+  if (!input.phone.trim()) throw new Error('Ingresá tu teléfono.');
+  if (!input.participant)
+    throw new Error('El formulario cambió. Volvé a abrirlo.');
+  validateParticipant(
+    normalizeParticipant(input.participant),
+    eventEdition(event),
+    now,
+  );
   if (!input.consent)
     throw new Error('Necesitamos tu autorización para guardar la inscripción.');
   if (
@@ -382,3 +521,88 @@ export const eventSummary = ({
   location,
   visible,
 });
+// Dates are asked and shown as dd/mm/aaaa, and stored as YYYY-MM-DD.
+export const formatDayMonthYear = (date: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`
+    : date;
+// Unrecognized text is returned trimmed, so validation reports it.
+export function parseDayMonthYear(text: string) {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+  if (!match) return text.trim();
+  const [, day, month, year] = match;
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+}
+// Adds the slashes while typing, so numeric keyboards are enough.
+export function maskDayMonthYear(text: string) {
+  const digits = text.replace(/\D/g, '').slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)]
+    .filter(Boolean)
+    .join('/');
+}
+// Whole years between a YYYY-MM-DD birth date and another YYYY-MM-DD date.
+export function ageOn(birthDate: string, date: string) {
+  const [by, bm, bd] = birthDate.split('-').map(Number);
+  const [y, m, d] = date.split('-').map(Number);
+  if (![by, bm, bd, y, m, d].every(Number.isFinite)) return undefined;
+  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+}
+export const previousParticipationText = (value?: PreviousParticipation) =>
+  value === undefined
+    ? ''
+    : value === 'none'
+      ? 'Primera vez'
+      : `${value.edition} · ${value.zone}`;
+// The record every inscription already asks for, as shown to the team.
+export const recordFieldLabels = [
+  'Nombre y apellido *',
+  'Email *',
+  'Teléfono *',
+  'DNI *',
+  'Fecha de nacimiento *',
+  'Contacto de emergencia *',
+  'Restricción alimentaria',
+  'Estudios y trabajo',
+  'Cómo conoció el Manos',
+  'Participación anterior',
+];
+const recordKeywords: [RegExp, string][] = [
+  [/\bdni\b|\bdocumento\b/, 'el DNI'],
+  [/nacimiento|\bedad\b|cuantos anos/, 'la fecha de nacimiento'],
+  [/emergencia/, 'el contacto de emergencia'],
+  [/telefono|celular|whatsapp/, 'el teléfono'],
+  [/\be-?mail\b|correo/, 'el email'],
+  [/nombre y apellido|\bapellido/, 'el nombre'],
+  [
+    /restriccion|celiac|vegetarian|vegan|\bdieta\b|alergi|intoleran/,
+    'la restricción alimentaria',
+  ],
+  [/carrera|facultad|estudias|recibist|profesion/, 'los estudios'],
+  [/como (nos |lo |la )?(conociste|te enteraste)/, 'cómo conoció el Manos'],
+  [
+    /participaste|edicion anterior|ediciones anteriores/,
+    'la participación anterior',
+  ],
+];
+// A hint for the event editor when a question repeats the record.
+export function recordFieldIn(label: string) {
+  const text = label
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+  return recordKeywords.find(([pattern]) => pattern.test(text))?.[1];
+}
+type RelatedRow = {
+  userId?: string;
+  email: string;
+  participant?: { dni?: string };
+};
+// Why another inscription looks like the same person. Only the account is
+// certain: emails are not verified and anyone can type a DNI.
+export function relatedBy(a: RelatedRow, b: RelatedRow) {
+  if (a.userId && a.userId === b.userId) return 'account' as const;
+  if (a.participant?.dni && a.participant.dni === b.participant?.dni)
+    return 'dni' as const;
+  if (a.email === b.email) return 'email' as const;
+  return undefined;
+}

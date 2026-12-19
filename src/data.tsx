@@ -56,7 +56,10 @@ import {
 } from './zones';
 import {
   eventSummary,
+  relatedBy,
+  academicStatusOf,
   normalizeEmail,
+  normalizeParticipant,
   normalizeProfileDetails,
   validateEvent,
   validatePassword,
@@ -126,7 +129,7 @@ type Data = {
     accepting: boolean,
   ) => Promise<void>;
   register: (
-    input: RegistrationInput & { saveProfile?: boolean },
+    input: RegistrationInput,
     files?: File[],
   ) => Promise<RegistrationResult>;
   downloadAttachment: (
@@ -311,11 +314,10 @@ export function LiveData({ children }: { children: ReactNode }) {
         availability: async (event, visible, accepting) => {
           await update({ id: event._id as Id<'events'>, visible, accepting });
         },
-        register: async ({ saveProfile, ...input }, files = []) => {
+        register: async (input, files = []) => {
           if (files.length) {
             const form = new FormData();
             form.set('registration', JSON.stringify(input));
-            if (saveProfile) form.set('saveProfile', 'true');
             for (const file of files) form.append('attachments', file);
             let response: Response;
             try {
@@ -347,7 +349,6 @@ export function LiveData({ children }: { children: ReactNode }) {
           return await submit({
             ...input,
             eventId: input.eventId as Id<'events'>,
-            saveProfile,
           });
         },
         downloadAttachment: async (registration, index) => {
@@ -590,13 +591,9 @@ function readDemo(): DemoState {
     registrationEmails: [],
   };
 }
-// Mirrors the backend: the same account or, as a hint, the same email.
+// Mirrors the backend: the same account or, as hints, the same DNI or email.
 const othersFrom = (rows: DemoRegistration[], row: DemoRegistration) =>
-  rows.filter(
-    (r) =>
-      r._id !== row._id &&
-      (r.email === row.email || (!!row.userId && r.userId === row.userId)),
-  );
+  rows.filter((r) => r._id !== row._id && relatedBy(row, r));
 // Used only in development. This is never authentication.
 export function DemoData({ children }: { children: ReactNode }) {
   const [data, setData] = useState(readDemo);
@@ -608,7 +605,11 @@ export function DemoData({ children }: { children: ReactNode }) {
       /* The in-memory demo remains usable. */
     }
   }, [data]);
-  const account = data.accounts.find((a) => a._id === data.session) ?? null;
+  const found = data.accounts.find((a) => a._id === data.session);
+  // Demo accounts saved before the academic status keep «graduated».
+  const account: DemoAccount | null = found
+    ? { ...found, academicStatus: academicStatusOf(found) }
+    : null;
   const findEvent = (id: string) => data.events.find((e) => e._id === id);
   const inscribedEditions = (userId: string) =>
     data.registrations.flatMap((r) => {
@@ -908,7 +909,7 @@ export function DemoData({ children }: { children: ReactNode }) {
             ),
           }));
         },
-        register: async ({ saveProfile, ...input }, files = []) => {
+        register: async (input, files = []) => {
           const event = findEvent(input.eventId);
           if (!event) throw new Error('No encontramos el evento.');
           // Like the backend: signed-in inscriptions use the account email.
@@ -919,6 +920,8 @@ export function DemoData({ children }: { children: ReactNode }) {
             email: normalizeEmail(input.email),
             phone: input.phone.trim(),
           };
+          const participant = normalizeParticipant(input.participant!);
+          const { previousParticipation, ...record } = participant;
           const attachments = files.map((file) => ({
             name: file.name,
             contentType: file.type,
@@ -937,26 +940,58 @@ export function DemoData({ children }: { children: ReactNode }) {
                 (r.email === details.email ||
                   (!!account && r.userId === account._id)),
             );
-          const keepProfile = (accounts: DemoAccount[]) =>
-            account && saveProfile
-              ? accounts.map((a) =>
-                  a._id === account._id
-                    ? { ...a, name: details.name, phone: details.phone }
-                    : a,
-                )
-              : accounts;
+          // Mirrors the backend: accounts keep their record and the edition
+          // they reported, unless their history already has it.
+          const reported =
+            account &&
+            previousParticipation &&
+            previousParticipation !== 'none' &&
+            !data.pastEditions.some(
+              (p) =>
+                p.userId === account._id &&
+                p.edition === previousParticipation.edition,
+            ) &&
+            !inscribedEditions(account._id).includes(
+              previousParticipation.edition,
+            )
+              ? previousParticipation
+              : null;
+          const keepRecord = (old: DemoState): DemoState =>
+            account
+              ? {
+                  ...old,
+                  accounts: old.accounts.map((a) =>
+                    a._id === account._id
+                      ? {
+                          _id: a._id,
+                          ...details,
+                          ...record,
+                        }
+                      : a,
+                  ),
+                  pastEditions: reported
+                    ? [
+                        ...old.pastEditions,
+                        {
+                          _id: crypto.randomUUID(),
+                          userId: account._id,
+                          ...reported,
+                        },
+                      ]
+                    : old.pastEditions,
+                }
+              : old;
           if (duplicate(data.registrations)) {
-            setData((old) => ({ ...old, accounts: keepProfile(old.accounts) }));
+            setData(keepRecord);
             return result;
           }
           const id = crypto.randomUUID();
           if (files.length) await saveDemoDocuments(id, files);
-          setData((old) => {
-            const accounts = keepProfile(old.accounts);
-            if (duplicate(old.registrations)) return { ...old, accounts };
+          setData((current) => {
+            const old = keepRecord(current);
+            if (duplicate(old.registrations)) return old;
             return {
               ...old,
-              accounts,
               events: old.events.map((e) =>
                 e._id === input.eventId
                   ? { ...e, registrationCount: e.registrationCount + 1 }
@@ -967,6 +1002,7 @@ export function DemoData({ children }: { children: ReactNode }) {
                 {
                   ...input,
                   ...details,
+                  participant,
                   _id: id,
                   attachments,
                   _creationTime: Date.now(),
@@ -994,9 +1030,14 @@ export function DemoData({ children }: { children: ReactNode }) {
               );
             const zone = data.zones.find((z) => z._id === assignment?.zoneId);
             return {
-              career: owner?.career,
-              graduated: owner?.graduated,
+              dni: owner?.dni,
+              birthDate: owner?.birthDate,
               emergencyContact: owner?.emergencyContact,
+              dietaryRestriction: owner?.dietaryRestriction,
+              academicStatus: owner && academicStatusOf(owner),
+              career: owner?.career,
+              institution: owner?.institution,
+              referralSource: owner?.referralSource,
               zone:
                 assignment && zone
                   ? { name: zone.name, status: assignment.status }
@@ -1058,10 +1099,7 @@ export function DemoData({ children }: { children: ReactNode }) {
                   _creationTime: r._creationTime,
                   event: eventSummary(activity),
                   status: r.status ?? ('accepted' as const),
-                  match:
-                    row.userId && r.userId === row.userId
-                      ? ('account' as const)
-                      : ('email' as const),
+                  match: relatedBy(row, r)!,
                 },
               ];
             })
